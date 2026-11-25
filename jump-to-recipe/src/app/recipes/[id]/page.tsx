@@ -3,6 +3,9 @@ import { recipes, users } from '@/db/schema';
 import { RecipePageClient } from '@/components/recipes/recipe-page-client';
 import { eq } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { getRecipePermissionForSession } from '@/lib/recipe-permissions';
 import type { Ingredient, Instruction } from '@/types/recipe';
 
 interface RecipePageProps {
@@ -13,7 +16,15 @@ interface RecipePageProps {
 
 export default async function RecipePage({ params }: RecipePageProps) {
   const { id } = await params;
-  
+
+  // Private recipes are only visible to their author, admins, and
+  // collaborators on a cookbook that contains the recipe.
+  const session = await getServerSession(authOptions);
+  const permission = await getRecipePermissionForSession(id, session);
+  if (permission === 'none') {
+    notFound();
+  }
+
   // Fetch the specific recipe from the database with author information
   const [recipeWithAuthor] = await db
     .select({

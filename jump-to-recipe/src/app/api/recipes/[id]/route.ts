@@ -14,6 +14,7 @@ import {
 } from '@/lib/section-position-utils';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { visibleRecipesCondition } from '@/lib/recipe-visibility';
 import { hasRole } from '@/lib/auth';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -42,16 +43,7 @@ export async function GET(
         // Add visibility check - users can see public recipes or their own private recipes
         // Admins can see all recipes
         if (!isAdmin) {
-            if (currentUserId) {
-                // For authenticated users, they can see public recipes or their own private recipes
-                // Use a more explicit approach to avoid type issues
-                whereConditions.push(
-                    sql`(${recipes.visibility} = 'public' OR ${recipes.authorId} = ${currentUserId})`
-                );
-            } else {
-                // Non-authenticated users can only see public recipes
-                whereConditions.push(eq(recipes.visibility, 'public'));
-            }
+            whereConditions.push(visibleRecipesCondition(currentUserId));
         }
 
         // Find recipe with visibility check

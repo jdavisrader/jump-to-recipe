@@ -10,6 +10,7 @@ import {
 import { validateAndFixRecipePositions } from '@/lib/section-position-utils';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { visibleRecipesCondition } from '@/lib/recipe-visibility';
 import { and, desc, asc, eq, lte, gte, sql } from 'drizzle-orm';
 
 /**
@@ -88,16 +89,7 @@ export async function GET(req: NextRequest) {
         const whereConditions = [];
 
         // Filter by visibility - users can see public recipes or their own private recipes
-        if (currentUserId) {
-            // For authenticated users, they can see public recipes or their own private recipes
-            // Use a more explicit approach to avoid type issues
-            whereConditions.push(
-                sql`(${recipes.visibility} = 'public' OR ${recipes.authorId} = ${currentUserId})`
-            );
-        } else {
-            // Non-authenticated users can only see public recipes
-            whereConditions.push(eq(recipes.visibility, 'public'));
-        }
+        whereConditions.push(visibleRecipesCondition(currentUserId));
 
         // Apply text search if query is provided
         if (query) {

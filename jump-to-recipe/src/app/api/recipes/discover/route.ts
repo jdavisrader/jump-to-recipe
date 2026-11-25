@@ -4,6 +4,7 @@ import { recipes } from '@/db/schema/recipes';
 import { users } from '@/db/schema/users';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { visibleRecipesCondition } from '@/lib/recipe-visibility';
 import { and, desc, eq, sql, gte } from 'drizzle-orm';
 
 /**
@@ -32,9 +33,7 @@ export async function GET(req: NextRequest) {
         const currentUserId = session?.user?.id;
 
         // Base where condition for visibility
-        const baseWhere = currentUserId
-            ? sql`(${recipes.visibility} = 'public' OR ${recipes.authorId} = ${currentUserId})`
-            : eq(recipes.visibility, 'public');
+        const baseWhere = visibleRecipesCondition(currentUserId);
 
         interface RecipeWithAuthor {
             id: string;
