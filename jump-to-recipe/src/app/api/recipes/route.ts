@@ -237,8 +237,11 @@ export async function POST(req: NextRequest) {
         // Parse request body
         const body = await req.json();
 
-        // Author is always the authenticated user - never trust a client-supplied authorId
+        // Server-owned fields: the author is always the signed-in user, and
+        // counters start at zero no matter what the client sends.
         body.authorId = session.user.id;
+        delete body.viewCount;
+        delete body.likeCount;
 
         // Log the incoming data for debugging
         console.log('📝 Received recipe data for creation:');

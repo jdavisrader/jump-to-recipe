@@ -294,8 +294,11 @@ export async function PUT(
             updatedAt: new Date(),
         };
 
-        // Remove authorId from update data (handled separately)
+        // Server-owned fields are never taken from the request body.
+        // authorId is handled separately below.
         delete updateData.authorId;
+        delete updateData.viewCount;
+        delete updateData.likeCount;
 
         // Include authorId in update if ownership is being changed
         if (isOwnershipChange) {
