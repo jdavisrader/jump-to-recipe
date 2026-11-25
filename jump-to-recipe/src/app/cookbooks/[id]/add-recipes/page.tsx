@@ -20,7 +20,7 @@ export default function AddRecipesPage({ params }: { params: Promise<{ id: strin
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 250);
   const [cookbook, setCookbook] = useState<{ id: string; title: string; recipes: Array<{ recipe: Recipe; position: number }> } | null>(null);
-  const [userRecipes, setUserRecipes] = useState<Recipe[]>([]);
+  const [existingRecipeIds, setExistingRecipeIds] = useState<Set<string> | null>(null);
   const [filteredRecipes, setFilteredRecipes] = useState<Recipe[]>([]);
   const [selectedRecipes, setSelectedRecipes] = useState<Set<string>>(new Set());
   const [isAdding, setIsAdding] = useState(false);
@@ -35,13 +35,12 @@ export default function AddRecipesPage({ params }: { params: Promise<{ id: strin
     getParams();
   }, [params]);
 
-  // Fetch cookbook and user recipes
+  // Fetch the cookbook to know which recipes it already contains
   useEffect(() => {
     if (!cookbookId) return;
 
-    const fetchData = async () => {
+    const fetchCookbook = async () => {
       try {
-        // Fetch cookbook
         const cookbookRes = await fetch(`/api/cookbooks/${cookbookId}`);
 
         if (!cookbookRes.ok) {
@@ -50,58 +49,64 @@ export default function AddRecipesPage({ params }: { params: Promise<{ id: strin
 
         const cookbookData = await cookbookRes.json();
         setCookbook(cookbookData.cookbook);
-
-        // Get IDs of recipes already in cookbook
-        const existingRecipeIds = new Set(
+        setExistingRecipeIds(new Set(
           cookbookData.cookbook.recipes.map((item: { recipe: Recipe; position: number }) => item.recipe.id)
-        );
-
-        // Fetch user recipes
-        const recipesRes = await fetch('/api/recipes?limit=100');
-
-        if (!recipesRes.ok) {
-          throw new Error('Failed to fetch recipes');
-        }
-
-        const recipesData = await recipesRes.json();
-
-        // Filter out recipes already in cookbook
-        const availableRecipes = recipesData.recipes.filter(
-          (recipe: Recipe) => !existingRecipeIds.has(recipe.id)
-        );
-
-        setUserRecipes(availableRecipes);
-        setFilteredRecipes(availableRecipes);
+        ));
       } catch (error) {
         toast({
           title: 'Error',
           description: error instanceof Error ? error.message : 'Failed to load data',
           variant: 'destructive',
         });
-      } finally {
         setIsLoading(false);
       }
     };
 
-    fetchData();
+    fetchCookbook();
   }, [cookbookId, toast]);
 
-  // Filter recipes based on search query (debounced)
+  // Search recipes on the server so every recipe is reachable, not just the
+  // first page of results
   useEffect(() => {
-    if (!debouncedSearchQuery.trim()) {
-      setFilteredRecipes(userRecipes);
-      return;
-    }
+    if (!existingRecipeIds) return;
+    let cancelled = false;
 
-    const query = debouncedSearchQuery.toLowerCase();
-    const filtered = userRecipes.filter(recipe =>
-      recipe.title.toLowerCase().includes(query) ||
-      recipe.description?.toLowerCase().includes(query) ||
-      recipe.tags.some(tag => tag.toLowerCase().includes(query))
-    );
+    const fetchRecipes = async () => {
+      try {
+        const searchParams = new URLSearchParams({ sortBy: 'title', limit: '100' });
+        if (debouncedSearchQuery.trim()) {
+          searchParams.set('query', debouncedSearchQuery.trim());
+        }
+        const recipesRes = await fetch(`/api/recipes/search?${searchParams.toString()}`);
 
-    setFilteredRecipes(filtered);
-  }, [debouncedSearchQuery, userRecipes]);
+        if (!recipesRes.ok) {
+          throw new Error('Failed to fetch recipes');
+        }
+
+        const recipesData = await recipesRes.json();
+        const availableRecipes = (recipesData.recipes as Recipe[]).filter(
+          (recipe) => !existingRecipeIds.has(recipe.id)
+        );
+
+        if (!cancelled) setFilteredRecipes(availableRecipes);
+      } catch (error) {
+        if (!cancelled) {
+          toast({
+            title: 'Error',
+            description: error instanceof Error ? error.message : 'Failed to load recipes',
+            variant: 'destructive',
+          });
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    fetchRecipes();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearchQuery, existingRecipeIds, toast]);
 
   const toggleRecipeSelection = (recipeId: string) => {
     const newSelected = new Set(selectedRecipes);
@@ -264,11 +269,11 @@ export default function AddRecipesPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardContent className="py-6 text-center">
               <p className="text-muted-foreground">
-                {userRecipes.length === 0
+                {!debouncedSearchQuery.trim()
                   ? 'You don\'t have any recipes to add'
                   : 'No recipes match your search'}
               </p>
-              {userRecipes.length === 0 && (
+              {!debouncedSearchQuery.trim() && (
                 <Button asChild className="mt-4">
                   <Link href="/recipes/new">
                     <Plus className="h-4 w-4 mr-2" />
