@@ -92,8 +92,10 @@ export async function GET(req: NextRequest) {
                     LOWER(${recipes.title}) LIKE ${searchTerm} OR 
                     LOWER(${recipes.description}) LIKE ${searchTerm} OR 
                     ${recipes.tags} @> ARRAY[${query.toLowerCase()}]::text[] OR
-                    LOWER(${recipes.ingredients}::text) LIKE ${searchTerm} OR
-                    LOWER(${recipes.instructions}::text) LIKE ${searchTerm}
+                    LOWER(jsonb_path_query_array(${recipes.ingredients}, '$[*].name')::text) LIKE ${searchTerm} OR
+                    LOWER(jsonb_path_query_array(${recipes.ingredientSections}, '$[*].items[*].name')::text) LIKE ${searchTerm} OR
+                    LOWER(jsonb_path_query_array(${recipes.instructions}, '$[*].content')::text) LIKE ${searchTerm} OR
+                    LOWER(jsonb_path_query_array(${recipes.instructionSections}, '$[*].items[*].content')::text) LIKE ${searchTerm}
                 )`
             );
         }
