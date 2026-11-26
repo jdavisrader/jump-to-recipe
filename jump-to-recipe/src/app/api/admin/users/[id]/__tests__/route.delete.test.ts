@@ -533,14 +533,13 @@ describe('DELETE /api/admin/users/[id]', () => {
     it('should handle recipe transfer errors', async () => {
       (db.transaction as jest.Mock).mockImplementation(async (callback) => {
         const mockTx = {
-          update: jest.fn().mockRejectedValue(new Error('Recipe transfer failed')),
-          delete: jest.fn().mockReturnThis(),
-          set: jest.fn().mockReturnThis(),
-          where: jest.fn().mockResolvedValue(undefined),
+          update: jest.fn().mockReturnValue({
+            set: jest.fn().mockReturnValue({
+              where: jest.fn().mockRejectedValue(new Error('Recipe transfer failed')),
+            }),
+          }),
+          delete: jest.fn(),
         };
-        mockTx.update.mockReturnValue({
-          set: mockTx.set,
-        });
         return callback(mockTx);
       });
 
@@ -562,7 +561,11 @@ describe('DELETE /api/admin/users/[id]', () => {
                 where: jest.fn().mockResolvedValue(undefined),
               }),
             })
-            .mockRejectedValueOnce(new Error('Cookbook transfer failed')),
+            .mockReturnValueOnce({
+              set: jest.fn().mockReturnValue({
+                where: jest.fn().mockRejectedValue(new Error('Cookbook transfer failed')),
+              }),
+            }),
           delete: jest.fn().mockReturnThis(),
         };
         return callback(mockTx);
@@ -581,7 +584,9 @@ describe('DELETE /api/admin/users/[id]', () => {
       (db.transaction as jest.Mock).mockImplementation(async (callback) => {
         const mockTx = {
           update: jest.fn().mockReturnThis(),
-          delete: jest.fn().mockRejectedValue(new Error('Collaborator removal failed')),
+          delete: jest.fn().mockReturnValue({
+            where: jest.fn().mockRejectedValue(new Error('Collaborator removal failed')),
+          }),
           set: jest.fn().mockReturnThis(),
           where: jest.fn().mockResolvedValue(undefined),
         };
@@ -674,7 +679,8 @@ describe('DELETE /api/admin/users/[id]', () => {
       const data = await response.json();
 
       expect(response.status).toBe(500);
-      expect(data.error).toContain('data dependencies');
+      expect(data.error).toContain('rolled back');
+      expect(data.details).toBe('foreign key constraint violation');
     });
 
     it('should handle transaction-specific errors', async () => {
@@ -726,7 +732,8 @@ describe('DELETE /api/admin/users/[id]', () => {
       const data = await response.json();
 
       expect(response.status).toBe(500);
-      expect(data.error).toBe('Failed to delete user. Please try again later.');
+      expect(data.error).toBe('Failed to delete user. All changes have been rolled back.');
+      expect(data.details).toBe('Unknown error');
     });
   });
 });

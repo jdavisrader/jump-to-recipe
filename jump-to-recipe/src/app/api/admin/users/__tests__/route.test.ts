@@ -133,8 +133,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -175,8 +173,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -217,8 +213,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -259,8 +253,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -286,8 +278,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 

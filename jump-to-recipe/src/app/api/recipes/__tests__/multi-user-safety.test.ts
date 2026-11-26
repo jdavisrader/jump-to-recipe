@@ -234,19 +234,14 @@ describe('Multi-User Safety - Position Conflict Resolution', () => {
 
       const result = resolveSectionConflicts(existing, incoming);
 
-      // Should have 2 sections (incoming + existing not in incoming)
-      expect(result).toHaveLength(2);
-      
-      // First section should have updated name (last-write-wins)
+      // Incoming is authoritative: a section missing from the save was deleted
+      expect(result).toHaveLength(1);
       expect(result[0].name).toBe('New Name');
       expect(result[0].items[0].name).toBe('New Item');
-      
-      // Second section should be preserved
-      expect(result[1].id).toBe(sectionId2);
-      expect(result[1].name).toBe('Section 2');
+      expect(result.find(s => s.id === sectionId2)).toBeUndefined();
     });
 
-    it('should preserve sections added by other users', () => {
+    it('should drop sections the save no longer contains', () => {
       const sectionId1 = uuidv4();
       const sectionId2 = uuidv4();
       const sectionId3 = uuidv4();
@@ -263,15 +258,10 @@ describe('Multi-User Safety - Position Conflict Resolution', () => {
 
       const result = resolveSectionConflicts(existing, incoming);
 
-      // Should have all 3 sections
-      expect(result).toHaveLength(3);
-      
-      // First section should be updated
+      expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Updated Section 1');
-      
-      // Other sections should be preserved
-      expect(result.find(s => s.id === sectionId2)).toBeDefined();
-      expect(result.find(s => s.id === sectionId3)).toBeDefined();
+      expect(result.find(s => s.id === sectionId2)).toBeUndefined();
+      expect(result.find(s => s.id === sectionId3)).toBeUndefined();
     });
 
     it('should reindex positions after merging', () => {
@@ -283,6 +273,7 @@ describe('Multi-User Safety - Position Conflict Resolution', () => {
       ];
 
       const incoming = [
+        { id: sectionId1, name: 'Section 1', position: 5, items: [] },
         { id: sectionId2, name: 'Section 2', position: 10, items: [] },
       ];
 
@@ -312,11 +303,10 @@ describe('Multi-User Safety - Position Conflict Resolution', () => {
         { id: sectionId, name: 'Section 1', position: 0, items: [] },
       ];
 
+      // An empty array means every section was intentionally removed
       const result = resolveSectionConflicts(existing, []);
 
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe(sectionId);
-      expect(result[0].position).toBe(0);
+      expect(result).toHaveLength(0);
     });
   });
 

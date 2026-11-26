@@ -35,7 +35,7 @@ describe('PUT /api/admin/users/[id]', () => {
   let mockRequest: NextRequest;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
   });
 
   const createMockRequest = (body: any) => {
@@ -246,8 +246,6 @@ describe('PUT /api/admin/users/[id]', () => {
         });
         mockLeftJoin.mockReturnValue({
           leftJoin: mockLeftJoin,
-        });
-        mockLeftJoin.mockReturnValue({
           where: mockWhereSelect,
         });
         mockWhereSelect.mockReturnValue({
@@ -326,8 +324,6 @@ describe('PUT /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhereSelect,
       });
       mockWhereSelect.mockReturnValue({
@@ -397,8 +393,6 @@ describe('PUT /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhereSelect,
       });
       mockWhereSelect.mockReturnValue({
@@ -467,8 +461,6 @@ describe('PUT /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhereSelect,
       });
       mockWhereSelect.mockReturnValue({
@@ -535,8 +527,6 @@ describe('PUT /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhereSelect,
       });
       mockWhereSelect.mockReturnValue({
@@ -637,8 +627,6 @@ describe('PUT /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhereSelect,
       });
       mockWhereSelect.mockReturnValue({

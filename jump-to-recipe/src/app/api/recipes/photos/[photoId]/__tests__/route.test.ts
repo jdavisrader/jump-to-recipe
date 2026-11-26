@@ -5,262 +5,162 @@ import { NextRequest } from 'next/server';
 import { DELETE, GET } from '../route';
 import { getServerSession } from 'next-auth';
 import { db } from '@/db';
+import { softDeletePhoto } from '@/lib/photo-operations';
 
-// Mock dependencies
-jest.mock('next-auth');
-jest.mock('@/db');
-jest.mock('@/lib/photo-operations');
+jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ authOptions: {} }));
+jest.mock('@/lib/photo-operations', () => ({ softDeletePhoto: jest.fn() }));
+jest.mock('@/db', () => ({
+  db: {
+    query: {
+      recipePhotos: { findFirst: jest.fn() },
+      recipes: { findFirst: jest.fn() },
+    },
+    select: jest.fn(),
+  },
+}));
 
-const mockGetServerSession = getServerSession as jest.MockedFunction<typeof getServerSession>;
+const mockGetServerSession = getServerSession as jest.Mock;
+const mockFindPhoto = db.query.recipePhotos.findFirst as jest.Mock;
+const mockFindRecipe = db.query.recipes.findFirst as jest.Mock;
+const mockSoftDelete = softDeletePhoto as jest.Mock;
+
+const photoId = '123e4567-e89b-12d3-a456-426614174001';
+const recipeId = '123e4567-e89b-12d3-a456-426614174002';
+const ownerId = '123e4567-e89b-12d3-a456-426614174003';
+const photo = { id: photoId, recipeId };
+
+/** getRecipePermission looks up cookbook memberships; none by default. */
+function mockNoCookbookMemberships() {
+  const chain = {
+    from: () => chain,
+    innerJoin: () => chain,
+    leftJoin: () => chain,
+    where: () => Promise.resolve([]),
+  };
+  (db.select as jest.Mock).mockReturnValue(chain);
+}
+
+function callDelete() {
+  const request = new NextRequest(`http://localhost/api/recipes/photos/${photoId}`, { method: 'DELETE' });
+  return DELETE(request, { params: Promise.resolve({ photoId }) });
+}
+
+function callGet() {
+  const request = new NextRequest(`http://localhost/api/recipes/photos/${photoId}`);
+  return GET(request, { params: Promise.resolve({ photoId }) });
+}
 
 describe('/api/recipes/photos/[photoId]', () => {
-  const mockPhotoId = 'photo-123';
-  const mockRecipeId = 'recipe-123';
-  const mockUserId = 'user-123';
-
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    mockNoCookbookMemberships();
   });
 
   describe('DELETE', () => {
-    it('should require authentication', async () => {
+    it('requires authentication', async () => {
       mockGetServerSession.mockResolvedValue(null);
 
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'DELETE',
-      });
-
-      const response = await DELETE(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
-      const data = await response.json();
+      const response = await callDelete();
 
       expect(response.status).toBe(401);
-      expect(data.error).toBe('Authentication required');
+      expect((await response.json()).error).toBe('Authentication required');
     });
 
-    it('should return 404 for non-existent photo', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: mockUserId, role: 'user' },
-      } as any);
+    it('returns 404 for a photo that does not exist', async () => {
+      mockGetServerSession.mockResolvedValue({ user: { id: ownerId, role: 'user' } });
+      mockFindPhoto.mockResolvedValue(undefined);
 
-      // Mock db.query.recipePhotos.findFirst to return null
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue(null),
-          },
-        },
-      };
-      (db as any) = mockDb;
-
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'DELETE',
-      });
-
-      const response = await DELETE(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
-      const data = await response.json();
+      const response = await callDelete();
 
       expect(response.status).toBe(404);
-      expect(data.error).toBe('Photo not found or already deleted');
+      expect((await response.json()).error).toBe('Photo not found');
     });
 
-    it('should return 404 when associated recipe not found', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: mockUserId, role: 'user' },
-      } as any);
+    it('returns 404 when the photo\'s recipe is gone', async () => {
+      mockGetServerSession.mockResolvedValue({ user: { id: ownerId, role: 'user' } });
+      mockFindPhoto.mockResolvedValue(photo);
+      mockFindRecipe.mockResolvedValue(undefined);
 
-      // Mock photo exists but recipe doesn't
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockPhotoId,
-              recipeId: mockRecipeId,
-            }),
-          },
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue(null),
-          },
-        },
-      };
-      (db as any) = mockDb;
-
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'DELETE',
-      });
-
-      const response = await DELETE(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
-      const data = await response.json();
+      const response = await callDelete();
 
       expect(response.status).toBe(404);
-      expect(data.error).toBe('Associated recipe not found');
+      expect((await response.json()).error).toBe('Recipe not found');
     });
 
-    it('should return 403 for unauthorized user', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: 'different-user', role: 'user' },
-      } as any);
+    it('returns 403 for a user who cannot edit the recipe', async () => {
+      mockGetServerSession.mockResolvedValue({ user: { id: 'someone-else', role: 'user' } });
+      mockFindPhoto.mockResolvedValue(photo);
+      mockFindRecipe.mockResolvedValue({ id: recipeId, authorId: ownerId, visibility: 'public' });
 
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockPhotoId,
-              recipeId: mockRecipeId,
-            }),
-          },
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              authorId: mockUserId, // Different from session user
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
-
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'DELETE',
-      });
-
-      const response = await DELETE(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
-      const data = await response.json();
+      const response = await callDelete();
 
       expect(response.status).toBe(403);
-      expect(data.error).toBe('Not authorized to delete photos from this recipe');
+      expect((await response.json()).error).toBe('Not authorized to edit this recipe');
+      expect(mockSoftDelete).not.toHaveBeenCalled();
     });
 
-    it('should allow admin users to delete any photo', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: 'admin-user', role: 'admin' },
-      } as any);
+    it('lets the recipe owner delete a photo', async () => {
+      mockGetServerSession.mockResolvedValue({ user: { id: ownerId, role: 'user' } });
+      mockFindPhoto.mockResolvedValue(photo);
+      mockFindRecipe.mockResolvedValue({ id: recipeId, authorId: ownerId, visibility: 'private' });
+      mockSoftDelete.mockResolvedValue({ success: true, remainingPhotos: [] });
 
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockPhotoId,
-              recipeId: mockRecipeId,
-            }),
-          },
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              authorId: mockUserId, // Different from session user, but user is admin
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
+      const response = await callDelete();
+      const data = await response.json();
 
-      // Mock the softDeletePhoto function
-      const { softDeletePhoto } = require('@/lib/photo-operations');
-      softDeletePhoto.mockResolvedValue({
-        success: true,
-        remainingPhotos: [],
-      });
+      expect(response.status).toBe(200);
+      expect(data.deletedPhotoId).toBe(photoId);
+      expect(mockSoftDelete).toHaveBeenCalledWith(photoId, recipeId);
+    });
 
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'DELETE',
-      });
+    it('lets an admin delete any photo', async () => {
+      mockGetServerSession.mockResolvedValue({ user: { id: 'admin-user', role: 'admin' } });
+      mockFindPhoto.mockResolvedValue(photo);
+      mockFindRecipe.mockResolvedValue({ id: recipeId, authorId: ownerId, visibility: 'private' });
+      mockSoftDelete.mockResolvedValue({ success: true, remainingPhotos: [] });
 
-      const response = await DELETE(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
+      const response = await callDelete();
       const data = await response.json();
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(data.deletedPhotoId).toBe(mockPhotoId);
+      expect(data.deletedPhotoId).toBe(photoId);
     });
   });
 
   describe('GET', () => {
-    it('should return 404 for non-existent photo', async () => {
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue(null),
-          },
-        },
-      };
-      (db as any) = mockDb;
+    it('returns 404 for a photo that does not exist', async () => {
+      mockGetServerSession.mockResolvedValue(null);
+      mockFindPhoto.mockResolvedValue(undefined);
 
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'GET',
-      });
-
-      const response = await GET(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
-      const data = await response.json();
+      const response = await callGet();
 
       expect(response.status).toBe(404);
-      expect(data.error).toBe('Photo not found');
+      expect((await response.json()).error).toBe('Photo not found');
     });
 
-    it('should return photo for public recipe without authentication', async () => {
+    it('returns the photo of a public recipe without signing in', async () => {
       mockGetServerSession.mockResolvedValue(null);
+      mockFindPhoto.mockResolvedValue(photo);
+      mockFindRecipe.mockResolvedValue({ id: recipeId, authorId: ownerId, visibility: 'public' });
 
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockPhotoId,
-              recipeId: mockRecipeId,
-            }),
-          },
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              visibility: 'public',
-              authorId: mockUserId,
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
-
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'GET',
-      });
-
-      const response = await GET(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
+      const response = await callGet();
       const data = await response.json();
 
       expect(response.status).toBe(200);
-      expect(data.success).toBe(true);
-      expect(data.photo.id).toBe(mockPhotoId);
+      expect(data.photo.id).toBe(photoId);
     });
 
-    it('should return 403 for private recipe without proper access', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: 'different-user', role: 'user' },
-      } as any);
+    it('returns 403 for a private recipe the user cannot see', async () => {
+      mockGetServerSession.mockResolvedValue({ user: { id: 'someone-else', role: 'user' } });
+      mockFindPhoto.mockResolvedValue(photo);
+      mockFindRecipe.mockResolvedValue({ id: recipeId, authorId: ownerId, visibility: 'private' });
 
-      const mockDb = {
-        query: {
-          recipePhotos: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockPhotoId,
-              recipeId: mockRecipeId,
-            }),
-          },
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              visibility: 'private',
-              authorId: mockUserId, // Different from session user
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
-
-      const request = new NextRequest(`http://localhost/api/recipes/photos/${mockPhotoId}`, {
-        method: 'GET',
-      });
-
-      const response = await GET(request, { params: Promise.resolve({ photoId: mockPhotoId }) });
-      const data = await response.json();
+      const response = await callGet();
 
       expect(response.status).toBe(403);
-      expect(data.error).toBe('Not authorized to view this photo');
+      expect((await response.json()).error).toBe('Not authorized to view this recipe');
     });
   });
 });

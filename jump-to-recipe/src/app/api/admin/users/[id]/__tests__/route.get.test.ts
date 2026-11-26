@@ -125,8 +125,6 @@ describe('GET /api/admin/users/[id]', () => {
         });
         mockLeftJoin.mockReturnValue({
           leftJoin: mockLeftJoin,
-        });
-        mockLeftJoin.mockReturnValue({
           where: mockWhere,
         });
         mockWhere.mockReturnValue({
@@ -183,8 +181,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({
@@ -234,8 +230,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({
@@ -279,8 +273,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({
@@ -324,8 +316,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({
@@ -354,8 +344,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({
@@ -398,8 +386,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({
@@ -429,8 +415,6 @@ describe('GET /api/admin/users/[id]', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         where: mockWhere,
       });
       mockWhere.mockReturnValue({

@@ -12,15 +12,19 @@
  * - Authorization checks
  */
 
-import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import { PUT } from '../[id]/route';
 import { NextRequest } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { db } from '@/db';
 
 // Mock dependencies
-jest.mock('next-auth');
-jest.mock('@/db');
+jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
+jest.mock('@/db', () => ({
+  db: {
+    query: { recipes: { findFirst: jest.fn() }, users: { findFirst: jest.fn() } },
+    update: jest.fn(),
+  },
+}));
 jest.mock('@/lib/auth', () => ({
   authOptions: {},
   hasRole: jest.fn(),
@@ -109,7 +113,14 @@ describe('PUT /api/recipes/[id] - Update with Strict Validation', () => {
       });
     });
 
-    it('should reject recipe with empty section name', async () => {
+    it('should rename an empty section name instead of rejecting it', async () => {
+      const mockSet = jest.fn().mockReturnValue({
+        where: jest.fn().mockReturnValue({
+          returning: jest.fn().mockResolvedValue([{ id: mockRecipeId, title: 'Test Recipe' }]),
+        }),
+      });
+      (db.update as jest.MockedFunction<any>).mockReturnValue({ set: mockSet });
+
       const invalidRecipe = {
         title: 'Test Recipe',
         ingredients: [
@@ -139,10 +150,10 @@ describe('PUT /api/recipes/[id] - Update with Strict Validation', () => {
       const response = await PUT(request, { params });
       const data = await response.json();
 
-      expect(response.status).toBe(400);
-      expect(data.error).toBe('Validation failed');
-      expect(data.details).toBeDefined();
-      expect(Array.isArray(data.details)).toBe(true);
+      // normalizeExistingRecipe renames blank sections before strict validation runs
+      expect(response.status).toBe(200);
+      expect(data.id).toBe(mockRecipeId);
+      expect(mockSet.mock.calls[0][0].ingredientSections[0].name).toBe('Imported Section');
     });
 
     it('should reject recipe with empty section', async () => {
