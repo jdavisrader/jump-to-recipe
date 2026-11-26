@@ -1,4 +1,4 @@
-import { pgTable, varchar, uuid, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, uuid, jsonb, index } from 'drizzle-orm/pg-core';
 import { timestamps } from './_utils';
 import { sql } from 'drizzle-orm';
 import { users } from './users';
@@ -10,7 +10,9 @@ export const groceryLists = pgTable('grocery_lists', {
   items: jsonb('items').notNull(),
   generatedFrom: uuid('generated_from').array(),
   ...timestamps,
-});
+}, (table) => ({
+  userIdIdx: index('idx_grocery_lists_user_id').on(table.userId),
+}));
 
 export type GroceryList = typeof groceryLists.$inferSelect;
 export type NewGroceryList = typeof groceryLists.$inferInsert;

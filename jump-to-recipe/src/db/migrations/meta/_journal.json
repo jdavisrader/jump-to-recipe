@@ -64,6 +64,13 @@
       "when": 1766037148265,
       "tag": "0008_many_susan_delgado",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795670694503,
+      "tag": "0009_add_fk_and_tag_indexes",
+      "breakpoints": true
     }
   ]
 }
