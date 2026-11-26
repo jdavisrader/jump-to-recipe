@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * Integration tests for GET /api/admin/users/transfer-candidates endpoint
  * Tests fetching transfer candidates with exclusion logic and authorization
  */

@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 import { NextRequest } from 'next/server';
 import { PATCH } from '../reorder/route';
 import { getServerSession } from 'next-auth';

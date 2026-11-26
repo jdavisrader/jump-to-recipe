@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * Integration tests for GET /api/admin/users endpoint
  * Tests successful fetch, authorization, and error handling
  */

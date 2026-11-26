@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * Integration tests for DELETE /api/admin/users/[id] endpoint
  * Tests user deletion with ownership transfer, transaction rollback, and error handling
  */

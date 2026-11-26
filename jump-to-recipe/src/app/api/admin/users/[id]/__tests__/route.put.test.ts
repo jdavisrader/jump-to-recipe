@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * Integration tests for PUT /api/admin/users/[id] endpoint
  * Tests user updates, validation, authorization, and error handling
  */

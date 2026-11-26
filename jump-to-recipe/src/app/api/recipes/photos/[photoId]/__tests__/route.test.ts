@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 import { NextRequest } from 'next/server';
 import { DELETE, GET } from '../route';
 import { getServerSession } from 'next-auth';

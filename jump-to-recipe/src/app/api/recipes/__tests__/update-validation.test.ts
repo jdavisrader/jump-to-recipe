@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * Tests for recipe update API endpoint with strict validation
  * 
  * Tests cover:

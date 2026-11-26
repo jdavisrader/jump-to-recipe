@@ -1,5 +1,4 @@
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { DrizzleAdapter } from '@auth/drizzle-adapter';
 import { db } from '@/db';
 import { users } from '@/db/schema/users';
 import { eq } from 'drizzle-orm';
@@ -15,7 +14,6 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
  * Implements role-based access control
  */
 export const authOptions: AuthOptions = {
-  adapter: DrizzleAdapter(db),
   providers: [
     CredentialsProvider({
       name: 'Credentials',
