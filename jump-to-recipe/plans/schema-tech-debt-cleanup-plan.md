@@ -169,13 +169,26 @@ Method: reachability from every `app/**/page|layout|route|error.tsx` and `middle
 Each bullet is one reviewable commit (~30 min or less) unless marked M/L. Phases 0–2 involve **no schema change**.
 
 ### Phase 0: Safety net (do first)
-- ⬜ **0a. Neon branch workflow** (S). Every migration is tried on a Neon branch of prod before running on prod, and prod is snapshotted right before. Document it in CLAUDE.md.
-- ⬜ **0b. Baseline tracked migrations** (M). `drizzle-kit pull` against Neon, then diff against `src/db/schema`. Generate a `0009_baseline` that matches prod exactly, mark it applied, add a `db:migrate` script, and retire `db:push` for prod. Fold the useful parts of `performance-indexes.sql` in as a real migration (FK indexes + tags GIN) and delete the redundant ones (`idx_users_email` duplicates the unique constraint; a btree on `title` does nothing for `ILIKE '%x%'`). Needed because Phase 3 includes a data backfill.
+- ✅ **0a. Neon branch workflow** (S). Runbook in CLAUDE.md → Database: generate → test on a Neon branch → deploy code that works with both schemas → snapshot prod → migrate prod. The user runs the Neon steps.
+- ✅ **0b. Baseline tracked migrations** (M). Finding: the schema files match migration snapshot 0008 exactly, so 0000–0008 already describe the code. No new baseline migration is needed. Added `scripts/baseline-migrations.ts` (`npm run db:baseline`): it compares the live DB to the 0008 snapshot (tables, columns, types, NOT NULL, enums), lists indexes the migrations don't know about, and with `--apply` records 0000–0008 as applied, but only if there are no differences and no existing tracking rows. Also added `npm run db:migrate`. Tested on a throwaway local Postgres built from 0000–0008 plus `performance-indexes.sql`: a matching DB passes, an injected extra column and NOT NULL change block `--apply`, `db:migrate` then applies nothing, and a second `--apply` is refused. **2026-11-25 dry run on Neon branch `baseline-test`:** schema matches the snapshot, no extra indexes (so `performance-indexes.sql` was **never applied** in prod; 0009 adds the useful ones), no tracking table yet. **2026-11-25 applied:** `--apply` on `baseline-test` (then `db:migrate` applied nothing), backup branch `backup-2026-11-25` taken, dry run + `--apply` on production. Production now tracks migrations 0000–0008. **0009 (`add_fk_and_tag_indexes`) written:** 11 indexes (FK columns on comments, cookbooks, cookbook_recipes, cookbook_collaborators, grocery_lists, recipes; `recipes.created_at`; GIN on `recipes.tags`), declared in the schema files, `IF NOT EXISTS`. Tested locally: baseline 0000–0008 → `db:migrate` applies only 0009, re-run is a no-op, no drift. Additive, so it can go to prod before or after deploying code. **2026-11-25 applied to production** (10 tracked migrations, schema matches 0009 snapshot). `src/db/performance-indexes.sql` is superseded; delete it with the user's OK. Note: `drizzle-kit migrate` uses the `pg` driver when installed. Removing `pg` in 2d makes it fall back to `postgres`, so re-run `db:migrate` against a branch after 2d.
 - ⬜ **0c. Run the §3 queries** (S). The user runs them in the Neon SQL editor (Q5) and shares the results; record them here.
-- ⬜ **0d. Get tests green** (M). Delete tests that only cover code being removed in Phase 2. Fix or delete stale restyle tests, and fix the 13 suites that can't load.
-- ⬜ **0e. CI** (S). GitHub Action on PRs: `type-check`, `lint`, `jest`.
+- 🟦 **0d. Get tests green** (M). Done so far:
+  - Jest maps `@/` (8 API suites couldn't resolve `jest.mock('@/db')`).
+  - API route suites run in the Node environment.
+  - Removed the unused `DrizzleAdapter` from `lib/auth.ts` (code half of 4a; tables untouched).
+  - `jest.setup.ts` forces `DATABASE_URL` to an unreachable address. `response-position-verification.test.ts` inserts into a **real** DB and was only failing because jsdom lacks `setImmediate`. No rows were written.
+  - Result: 1,775 passing (was 1,731). 36 of 123 suites and 172 of 1,947 tests still fail.
 
-### Phase 1: Fix today's bugs (no schema change) — done 2026-11-24, uncommitted on `feat/recipe-restyle`
+  Triage of what's left:
+  - **Not tests:** `components/recipes/__tests__/visual-feedback-demo.tsx`, `components/ui/__tests__/ui-components-demo.tsx` (demo pages inside `__tests__/`). Delete or move.
+  - **Real-DB integration test:** `api/recipes/__tests__/response-position-verification.test.ts` (9). Rewrite with mocks or delete.
+  - **Recipe search component** (9 suites, ~60 tests: filter-state, sort, checkpoint, clear-filters, disabled-state, url-params, keyboard-navigation, my-recipes / recipes-client integration). Most expect no search until a button is pressed. Fix.
+  - **Newly running API suites** (admin users ×5, photos ×2, update-validation: ~40 tests). Their mocks have drifted. Fix; these are the most valuable tests for stability.
+  - **Restyle and sections UI** (accessibility-enhancements, recipe-instructions-with-sections, section-performance/animations/accessibility, recipe-form-validation, recipe-form-empty-section-validation, my-recipes-accessibility, add-to-cookbook-modal, recipe-photos-upload ×2). Phase 3 rewrites much of this, so update selectors only where cheap.
+  - **Validation logic** (useRecipeValidation, duplicate-section-names, recipe-update-validation, validation-basic, multi-user-safety, my-recipes-error-handler). Check each: a real behavior change → update the test; a real bug → fix the code.
+- 🟦 **0e. CI** (S). `.github/workflows/ci.yml` runs `npm ci` + `npm run type-check` on PRs and on pushes to master (Node 22). Jest joins once 0d is green. Lint joins after the ~370 pre-existing `src/` lint errors are fixed (the rest of `eslint .` output comes from `.next/` and the legacy pipeline). Not yet verified on GitHub (needs a push).
+
+### Phase 1: Fix today's bugs (no schema change) — done 2026-11-24 (commits 71f2296…f046fcd on `feat/recipe-restyle`)
 - ✅ **1a. One visibility helper** (S, audit #6). `visibleRecipesCondition(userId)` in `lib/recipe-visibility.ts`, used by the 4 recipe routes. The recipe page now calls `getRecipePermissionForSession` and 404s on `'none'`. This fixes 1.2.
 - ✅ **1b. Sections-aware readers** (S). Grocery generation and search read sections too, through one `getAllIngredients(recipe)` helper. This is a stopgap until Phase 3.
 - ✅ **1c. Pickers query the server** (S). The grocery and cookbook pickers send their search text to `/api/recipes/search` with a stable sort, instead of filtering 10 or 100 random recipes in the browser.
@@ -198,7 +211,7 @@ Expand → backfill → switch → contract. Each step deploys on its own, so yo
 - ⬜ **3f. Drop the flat columns** (S). Migration `DROP COLUMN ingredients, instructions`, after at least a week on 3d.
 
 ### Phase 4: Schema cleanup migrations (each its own migration + commit)
-- ⬜ **4a. Remove the auth adapter** (S). Drop `accounts`, `sessions`, `verification_tokens`, `users.email_verified`. Remove `DrizzleAdapter` and the Google lookup in the profile page. Run only after §3-C confirms the tables are empty or unneeded.
+- ⬜ **4a. Remove the auth adapter** (S). (The `DrizzleAdapter` code was removed in 0d.) Drop `accounts`, `sessions`, `verification_tokens`, `users.email_verified`. Remove `DrizzleAdapter` and the Google lookup in the profile page. Run only after §3-C confirms the tables are empty or unneeded.
 - ⬜ **4b. Remove view/like counts** (S). Decided (Q3): drop `view_count`/`like_count`, the `popular` sort option, the stats on recipe cards, and the home feed's popular/trending sections, and simplify `discover`. Code changes ship first; the column drop follows in a later deploy.
 - ⬜ **4c. Redundant timestamps** (S). Drop `cookbook_recipes.added_at` and `cookbook_collaborators.invited_at`; the API uses `created_at` instead.
 - ⬜ **4d. Constraints** (S). De-dupe (§3-E), then add `UNIQUE(cookbook_id, recipe_id)` and `UNIQUE(cookbook_id, user_id)`.

@@ -25,13 +25,24 @@ npx jest -t "test name"  # Run a single test by name
 
 ```bash
 npm run db:generate      # Generate SQL migration from schema changes
-npm run db:push          # Push schema directly (dev only)
+npm run db:migrate       # Apply pending migrations (tracked in drizzle.__drizzle_migrations)
+npm run db:baseline      # One-off: verify a db:push-built DB matches the migrations, then mark them applied (--apply)
+npm run db:push          # Push schema directly — throwaway local DBs only, never Neon
 npm run db:studio        # Open Drizzle Studio
 npm run db:seed          # Seed via src/db/seed.ts
 npm run migrate:positions  # One-off: backfill explicit positions on recipe steps
 ```
 
-Drizzle reads `DATABASE_URL` from `.env` via `drizzle.config.js`. Schema lives in `src/db/schema/*` and is re-exported from `src/db/schema/index.ts`; SQL migrations are written to `src/db/migrations/`.
+Drizzle reads `DATABASE_URL` from `.env` via `drizzle.config.js` (an exported `DATABASE_URL` wins over `.env`). Schema lives in `src/db/schema/*` and is re-exported from `src/db/schema/index.ts`; SQL migrations are written to `src/db/migrations/`.
+
+**Production schema changes go through tracked migrations, tried on a Neon branch first.** Preview deploys share the production Neon database, so there is no safe staging copy unless you make one.
+1. Change `src/db/schema/*`, run `npm run db:generate`, and review the SQL. Data backfills are hand-written SQL in the same migration and must be safe to re-run.
+2. In Neon, create a branch from production. Run `DATABASE_URL=<branch unpooled url> npm run db:migrate` and check the app against it locally.
+3. Deploy code that works with **both** the old and new schema. Drop columns in a later migration, once nothing reads them.
+4. Take a Neon snapshot (or branch) of production, then run `DATABASE_URL=<prod unpooled url> npm run db:migrate`.
+5. Delete the test branch.
+
+Claude does not run commands against Neon. The user runs steps 2 and 4 and pastes the output.
 
 ### Legacy Rails migration pipeline (separate from DB migrations)
 
