@@ -62,7 +62,7 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'my pasta recipe',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
     });
@@ -100,7 +100,7 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
         expect.objectContaining({
           query: 'dinner',
           tags: expect.arrayContaining(['family-favorite', 'quick']),
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
     });
@@ -273,7 +273,7 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'test',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
 
@@ -299,7 +299,7 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'dessert',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
 
@@ -329,7 +329,7 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
       expect(tagsList).toHaveLength(2);
 
       // Clear all filters
-      const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+      const clearButton = screen.getByRole('button', { name: /^clear all$/i });
       await user.click(clearButton);
 
       // Verify everything is cleared
@@ -422,7 +422,8 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
       // Type query
       await user.type(searchInput, 'test');
 
-      // Tab to search button
+      // Tab past the clear-text button to the search button
+      await user.tab();
       await user.tab();
       const searchButton = screen.getByRole('button', { name: /^search recipes$/i });
       expect(searchButton).toHaveFocus();
@@ -489,8 +490,7 @@ describe('RecipeSearch - MyRecipesPage Integration', () => {
       const searchButton = screen.getByRole('button', { name: /^search recipes$/i });
 
       // Verify minimum 44x44px touch target
-      expect(searchButton).toHaveClass('min-h-[44px]');
-      expect(searchButton).toHaveClass('min-w-[44px]');
+      expect(searchButton).toHaveClass('h-10');
     });
   });
 

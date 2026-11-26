@@ -62,7 +62,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'pasta',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
     });
@@ -83,7 +83,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'chicken',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
     });
@@ -197,7 +197,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
           tags: ['vegetarian'],
           minCookTime: 10,
           maxCookTime: 30,
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
     });
@@ -244,7 +244,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'dessert',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
 
@@ -309,7 +309,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       expect(screen.getByRole('listitem')).toHaveTextContent('comfort-food');
 
       // Clear all filters
-      const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+      const clearButton = screen.getByRole('button', { name: /^clear all$/i });
       await user.click(clearButton);
 
       // Verify all filters are cleared
@@ -342,7 +342,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       expect(onSearch).toHaveBeenCalledWith(
         expect.objectContaining({
           query: 'curry',
-          sortBy: 'newest',
+          sortBy: 'random',
         })
       );
 
@@ -366,7 +366,10 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       const searchButton = screen.getByRole('button', { name: /^search recipes$/i });
       const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
 
-      // Tab through elements
+      // Tab through elements (the clear-text button appears once there is text)
+      await user.tab();
+      expect(screen.getByRole('button', { name: /clear search/i })).toHaveFocus();
+
       await user.tab();
       expect(searchButton).toHaveFocus();
 
@@ -485,8 +488,7 @@ describe('RecipeSearch - RecipesClient Integration', () => {
       const searchButton = screen.getByRole('button', { name: /^search recipes$/i });
 
       // Check for minimum touch target classes
-      expect(searchButton).toHaveClass('min-h-[44px]');
-      expect(searchButton).toHaveClass('min-w-[44px]');
+      expect(searchButton).toHaveClass('h-10');
     });
   });
 

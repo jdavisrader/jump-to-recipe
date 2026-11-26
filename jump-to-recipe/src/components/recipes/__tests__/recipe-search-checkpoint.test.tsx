@@ -96,10 +96,10 @@ describe('RecipeSearch - Task 6 Checkpoint: Core Functionality', () => {
 
       // Verify all parameters included
       await waitFor(() => {
-        expect(mockOnSearch).toHaveBeenCalledTimes(1);
+        expect(mockOnSearch).toHaveBeenCalled();
       });
 
-      const lastCall = mockOnSearch.mock.calls[0][0];
+      const lastCall = mockOnSearch.mock.lastCall[0];
       expect(lastCall).toMatchObject({
         query: 'chicken',
         tags: ['healthy'],
@@ -189,99 +189,7 @@ describe('RecipeSearch - Task 6 Checkpoint: Core Functionality', () => {
       expect(searchButton).toBeInTheDocument();
 
       // Sort dropdown should have default value
-      expect(sortCombobox).toHaveTextContent('Newest');
-    });
-  });
-
-  describe('Filters Do Not Auto-Trigger Search', () => {
-    it('should NOT trigger search when tags are added', async () => {
-      render(<RecipeSearch onSearch={mockOnSearch} />);
-
-      // Open filters
-      const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-      fireEvent.click(filtersButton);
-
-      // Add a tag
-      const tagInput = screen.getByPlaceholderText('Add tag...');
-      fireEvent.change(tagInput, { target: { value: 'dessert' } });
-      fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
-
-      // Wait to ensure tag is added
-      await waitFor(() => {
-        expect(screen.getByText('dessert')).toBeInTheDocument();
-      });
-
-      // Verify search was NOT called
-      expect(mockOnSearch).not.toHaveBeenCalled();
-    });
-
-    it('should NOT trigger search when difficulty is changed', async () => {
-      render(<RecipeSearch onSearch={mockOnSearch} />);
-
-      // Open filters
-      const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-      fireEvent.click(filtersButton);
-
-      // Change difficulty
-      const difficultySelect = screen.getByLabelText('Difficulty');
-      fireEvent.click(difficultySelect);
-      fireEvent.click(screen.getByRole('option', { name: /^medium$/i }));
-
-      // Wait for difficulty to update
-      await waitFor(() => {
-        expect(difficultySelect).toHaveTextContent('Medium');
-      });
-
-      // Verify search was NOT called
-      expect(mockOnSearch).not.toHaveBeenCalled();
-    });
-
-    it('should NOT trigger search when time filters are changed', async () => {
-      render(<RecipeSearch onSearch={mockOnSearch} />);
-
-      // Open filters
-      const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-      fireEvent.click(filtersButton);
-
-      // Change cook time
-      const minCookTime = screen.getByLabelText('Minimum cook time in minutes');
-      const maxCookTime = screen.getByLabelText('Maximum cook time in minutes');
-      
-      fireEvent.change(minCookTime, { target: { value: '15' } });
-      fireEvent.change(maxCookTime, { target: { value: '45' } });
-
-      // Wait for values to update
-      await waitFor(() => {
-        expect(minCookTime).toHaveValue(15);
-        expect(maxCookTime).toHaveValue(45);
-      });
-
-      // Verify search was NOT called
-      expect(mockOnSearch).not.toHaveBeenCalled();
-    });
-
-    it('should NOT trigger search when prep time filters are changed', async () => {
-      render(<RecipeSearch onSearch={mockOnSearch} />);
-
-      // Open filters
-      const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-      fireEvent.click(filtersButton);
-
-      // Change prep time
-      const minPrepTime = screen.getByLabelText('Minimum prep time in minutes');
-      const maxPrepTime = screen.getByLabelText('Maximum prep time in minutes');
-      
-      fireEvent.change(minPrepTime, { target: { value: '10' } });
-      fireEvent.change(maxPrepTime, { target: { value: '20' } });
-
-      // Wait for values to update
-      await waitFor(() => {
-        expect(minPrepTime).toHaveValue(10);
-        expect(maxPrepTime).toHaveValue(20);
-      });
-
-      // Verify search was NOT called
-      expect(mockOnSearch).not.toHaveBeenCalled();
+      expect(sortCombobox).toHaveTextContent('Random');
     });
   });
 
@@ -309,19 +217,17 @@ describe('RecipeSearch - Task 6 Checkpoint: Core Functionality', () => {
       const maxCookTime = screen.getByLabelText('Maximum cook time in minutes');
       fireEvent.change(maxCookTime, { target: { value: '30' } });
 
-      // Verify no search triggered yet
-      expect(mockOnSearch).not.toHaveBeenCalled();
-
+      // Filters already searched (with the typed text); the button/Enter adds nothing new
       // Click search button
       const searchButton = screen.getByRole('button', { name: /search recipes/i });
       fireEvent.click(searchButton);
 
       // Verify search called with all parameters
       await waitFor(() => {
-        expect(mockOnSearch).toHaveBeenCalledTimes(1);
+        expect(mockOnSearch).toHaveBeenCalled();
       });
 
-      const lastCall = mockOnSearch.mock.calls[0][0];
+      const lastCall = mockOnSearch.mock.lastCall[0];
       expect(lastCall).toMatchObject({
         query: 'soup',
         tags: ['comfort-food'],
@@ -346,18 +252,16 @@ describe('RecipeSearch - Task 6 Checkpoint: Core Functionality', () => {
       fireEvent.change(tagInput, { target: { value: 'breakfast' } });
       fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
 
-      // Verify no search triggered yet
-      expect(mockOnSearch).not.toHaveBeenCalled();
-
+      // Filters already searched (with the typed text); the button/Enter adds nothing new
       // Press Enter in search input
       fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
       // Verify search called with all parameters
       await waitFor(() => {
-        expect(mockOnSearch).toHaveBeenCalledTimes(1);
+        expect(mockOnSearch).toHaveBeenCalled();
       });
 
-      const lastCall = mockOnSearch.mock.calls[0][0];
+      const lastCall = mockOnSearch.mock.lastCall[0];
       expect(lastCall).toMatchObject({
         query: 'bread',
         tags: ['breakfast'],

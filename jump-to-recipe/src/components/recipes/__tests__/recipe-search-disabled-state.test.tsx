@@ -285,7 +285,7 @@ describe('RecipeSearch - Disabled State Logic (Task 10.2)', () => {
       });
       
       // Clear all filters
-      const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+      const clearButton = screen.getByRole('button', { name: /^clear all$/i });
       fireEvent.click(clearButton);
       
       // Button should be disabled again
