@@ -6,7 +6,7 @@ import type { Recipe, Ingredient, Instruction } from '@/types/recipe';
 import { createRecipeSchema } from '@/lib/validations/recipe';
 import { authOptions } from '@/lib/auth';
 import { safeFetch, readCappedText, SsrfError } from '@/lib/safe-fetch';
-import { parseServings, resolveImportedImageUrl } from '@/lib/recipe-import-fields';
+import { parseServings, pickRecipeImage, resolveImportedImageUrl } from '@/lib/recipe-import-fields';
 
 // Define Unit type if it's not imported
 type Unit = '' | 'tsp' | 'tbsp' | 'cup' | 'oz' | 'lb' | 'g' | 'kg' | 'ml' | 'l' | 'pinch' | 'pint' | 'quart' | 'gallon';
@@ -299,12 +299,7 @@ function parseJsonLdRecipe(recipe: Record<string, unknown>) {
     difficulty: null,
     tags: Array.isArray(recipe.recipeCategory) ? recipe.recipeCategory :
       typeof recipe.recipeCategory === 'string' ? [recipe.recipeCategory] : [],
-    imageUrl: typeof recipe.image === 'string' ? recipe.image :
-      Array.isArray(recipe.image) && recipe.image.length > 0 ?
-        (typeof recipe.image[0] === 'string' ? recipe.image[0] :
-          typeof recipe.image[0]?.url === 'string' ? recipe.image[0].url : '') :
-        typeof recipe.image === 'object' && recipe.image !== null && 'url' in recipe.image &&
-          typeof recipe.image.url === 'string' ? recipe.image.url : '',
+    imageUrl: pickRecipeImage(recipe.image),
     notes: typeof recipe.description === 'string' ? recipe.description : null,
   };
 }
