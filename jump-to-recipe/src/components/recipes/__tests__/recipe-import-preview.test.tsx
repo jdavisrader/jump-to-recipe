@@ -45,6 +45,10 @@ describe('Recipe import preview', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('loads a photo from an unlisted site directly', () => {
+    expect(screen.getByAltText('French Silk Pie')).toHaveAttribute('src', importResponse.imageUrl);
+  });
+
   it('imports the previewed recipe', async () => {
     await userEvent.click(screen.getByRole('button', { name: /^import recipe/i }));
 

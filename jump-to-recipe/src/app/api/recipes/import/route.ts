@@ -6,6 +6,7 @@ import type { Recipe, Ingredient, Instruction } from '@/types/recipe';
 import { createRecipeSchema } from '@/lib/validations/recipe';
 import { authOptions } from '@/lib/auth';
 import { safeFetch, readCappedText, SsrfError } from '@/lib/safe-fetch';
+import { parseServings, resolveImportedImageUrl } from '@/lib/recipe-import-fields';
 
 // Define Unit type if it's not imported
 type Unit = '' | 'tsp' | 'tbsp' | 'cup' | 'oz' | 'lb' | 'g' | 'kg' | 'ml' | 'l' | 'pinch' | 'pint' | 'quart' | 'gallon';
@@ -138,8 +139,7 @@ export async function POST(request: NextRequest) {
         position: 0,
       }];
 
-    // Validate and sanitize the image URL
-    const validatedImageUrl = await validateImageUrl(recipeData.imageUrl || '');
+    const imageUrl = resolveImportedImageUrl(recipeData.imageUrl || '', url);
 
     // Ensure sections have position in their items (Requirement 1.1)
     const ingredientSections = recipeData.ingredientSections?.map(section => ({
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
       difficulty: recipeData.difficulty || null,
       tags: recipeData.tags || [],
       notes: recipeData.notes || null,
-      imageUrl: validatedImageUrl || null,
+      imageUrl: imageUrl || null,
       sourceUrl: url,
       authorId: 'imported-recipe',
       visibility: 'private',
@@ -295,7 +295,7 @@ function parseJsonLdRecipe(recipe: Record<string, unknown>) {
     instructionSections,
     prepTime: parseDuration(typeof recipe.prepTime === 'string' ? recipe.prepTime : undefined),
     cookTime: parseDuration(typeof recipe.cookTime === 'string' ? recipe.cookTime : undefined),
-    servings: typeof recipe.recipeYield === 'string' ? parseInt(recipe.recipeYield) || null : null,
+    servings: parseServings(recipe.recipeYield),
     difficulty: null,
     tags: Array.isArray(recipe.recipeCategory) ? recipe.recipeCategory :
       typeof recipe.recipeCategory === 'string' ? [recipe.recipeCategory] : [],
@@ -590,7 +590,7 @@ function extractMicrodataRecipe($: cheerio.CheerioAPI) {
       instructionSections: undefined, // Microdata rarely has sections
       prepTime: parseDuration(prepTimeAttr),
       cookTime: parseDuration(cookTimeAttr),
-      servings: servingsText ? parseInt(servingsText) || null : null,
+      servings: parseServings(servingsText),
       difficulty: null,
       tags: [],
       imageUrl,
@@ -979,55 +979,6 @@ function extractNotes(name: string): { cleanName: string; notes: string } {
     cleanName: name,
     notes: '',
   };
-}
-
-async function validateImageUrl(imageUrl: string): Promise<string> {
-  // If no image URL provided, return empty string
-  if (!imageUrl || imageUrl.trim() === '') {
-    return '';
-  }
-
-  try {
-    // Validate URL format
-    const url = new URL(imageUrl);
-
-    // List of allowed hostnames (matching your next.config.ts)
-    const allowedHostnames = [
-      'images.unsplash.com',
-      'joyfoodsunshine.com',
-      'www.allrecipes.com',
-      'food.fnr.sndimg.com',
-      'www.foodnetwork.com',
-      'www.kingarthurbaking.com',
-      'www.seriouseats.com',
-      'www.bbcgoodfood.com',
-      'images.immediate.co.uk',
-      'www.tasteofhome.com',
-      'www.delish.com',
-      'hips.hearstapps.com',
-      'www.recipetineats.com',
-      'www.simplyrecipes.com',
-      'www.bonappetit.com',
-      'assets.bonappetit.com',
-    ];
-
-    // Check if hostname is in allowed list
-    const isAllowed = allowedHostnames.includes(url.hostname) ||
-      url.hostname.endsWith('.wp.com') ||
-      url.hostname.endsWith('.amazonaws.com') ||
-      url.hostname.endsWith('.cloudfront.net');
-
-    if (!isAllowed) {
-      console.warn(`Image hostname not allowed: ${url.hostname}. Using placeholder instead.`);
-      return '';
-    }
-
-    // Return the URL without trying to fetch it (to avoid network issues)
-    return imageUrl;
-  } catch {
-    console.warn(`Invalid image URL: ${imageUrl}. Using placeholder instead.`);
-    return '';
-  }
 }
 
 function parseDuration(duration: string | undefined): number | null {

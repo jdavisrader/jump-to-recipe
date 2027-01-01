@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { mustLoadImageDirectly } from "@/lib/image-hosts";
 import { cn } from "@/lib/utils";
 
 interface RecipeImageProps {
@@ -35,6 +36,7 @@ export function RecipeImage({
       width={width}
       height={height}
       priority={priority}
+      unoptimized={mustLoadImageDirectly(imageSrc)}
       className={cn("object-cover", className)}
       onError={() => setHasError(true)}
     />
