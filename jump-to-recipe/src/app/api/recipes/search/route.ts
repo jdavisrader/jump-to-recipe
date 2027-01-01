@@ -5,6 +5,7 @@ import { users } from '@/db/schema/users';
 import { recipeFilterSchema } from '@/lib/validations/recipe';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { visibleRecipesCondition } from '@/lib/recipe-visibility';
 import { and, desc, asc, eq, lte, gte, sql } from 'drizzle-orm';
 
 /**
@@ -81,13 +82,7 @@ export async function GET(req: NextRequest) {
         const whereConditions = [];
 
         // Filter by visibility
-        if (currentUserId) {
-            whereConditions.push(
-                sql`(${recipes.visibility} = 'public' OR ${recipes.authorId} = ${currentUserId})`
-            );
-        } else {
-            whereConditions.push(eq(recipes.visibility, 'public'));
-        }
+        whereConditions.push(visibleRecipesCondition(currentUserId));
 
         // Enhanced text search if query is provided
         if (query) {
@@ -97,8 +92,10 @@ export async function GET(req: NextRequest) {
                     LOWER(${recipes.title}) LIKE ${searchTerm} OR 
                     LOWER(${recipes.description}) LIKE ${searchTerm} OR 
                     ${recipes.tags} @> ARRAY[${query.toLowerCase()}]::text[] OR
-                    LOWER(${recipes.ingredients}::text) LIKE ${searchTerm} OR
-                    LOWER(${recipes.instructions}::text) LIKE ${searchTerm}
+                    LOWER(jsonb_path_query_array(${recipes.ingredients}, '$[*].name')::text) LIKE ${searchTerm} OR
+                    LOWER(jsonb_path_query_array(${recipes.ingredientSections}, '$[*].items[*].name')::text) LIKE ${searchTerm} OR
+                    LOWER(jsonb_path_query_array(${recipes.instructions}, '$[*].content')::text) LIKE ${searchTerm} OR
+                    LOWER(jsonb_path_query_array(${recipes.instructionSections}, '$[*].items[*].content')::text) LIKE ${searchTerm}
                 )`
             );
         }
@@ -143,24 +140,9 @@ export async function GET(req: NextRequest) {
 
         // Filter by author if provided
         if (authorId) {
+            // The visibility condition above already lets authors see their own
+            // private recipes, and limits everyone else's to public ones.
             whereConditions.push(eq(recipes.authorId, authorId));
-            
-            // Security check: users can only see their own private recipes
-            // If requesting specific author's recipes, ensure proper access control
-            if (authorId === currentUserId) {
-                // User is requesting their own recipes - show all (public and private)
-                // Remove the general visibility filter for this user's recipes
-                const visibilityIndex = whereConditions.findIndex(condition => 
-                    condition.toString().includes('visibility')
-                );
-                if (visibilityIndex !== -1) {
-                    whereConditions.splice(visibilityIndex, 1);
-                }
-                // No additional visibility filter needed - user can see all their own recipes
-            } else {
-                // User is requesting someone else's recipes - only show public ones
-                // The existing visibility filter will handle this
-            }
         }
 
         // Determine sort order with relevance scoring for search queries

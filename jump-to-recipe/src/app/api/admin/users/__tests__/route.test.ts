@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * Integration tests for GET /api/admin/users endpoint
  * Tests successful fetch, authorization, and error handling
  */
@@ -130,8 +133,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -172,8 +173,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -214,8 +213,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -256,8 +253,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 
@@ -283,8 +278,6 @@ describe('GET /api/admin/users', () => {
       });
       mockLeftJoin.mockReturnValue({
         leftJoin: mockLeftJoin,
-      });
-      mockLeftJoin.mockReturnValue({
         groupBy: mockGroupBy,
       });
 

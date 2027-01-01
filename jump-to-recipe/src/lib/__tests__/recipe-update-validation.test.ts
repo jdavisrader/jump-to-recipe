@@ -269,7 +269,8 @@ describe('Recipe Update Validation', () => {
       const summary = createNormalizationSummary();
       const normalized = normalizeExistingRecipe(recipeWithEmptyItems, summary);
 
-      expect(summary.itemsDropped).toBe(1);
+      // One empty item in the flat list and one in the section
+      expect(summary.itemsDropped).toBe(2);
       expect(normalized.ingredientSections[0].items.length).toBe(1);
       expect(normalized.ingredientSections[0].items[0].name).toBe('Flour');
     });

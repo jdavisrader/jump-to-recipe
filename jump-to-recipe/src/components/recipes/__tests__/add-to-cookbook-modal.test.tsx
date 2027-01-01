@@ -4,17 +4,26 @@ import { screen } from '@testing-library/dom';
 import { AddToCookbookModal } from '../add-to-cookbook-modal';
 
 // Mock the dependencies
-jest.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: jest.fn(),
-  }),
-}));
+jest.mock('next/navigation', () => {
+  const router = { push: jest.fn() };
+  return { useRouter: () => router };
+});
 
-jest.mock('@/components/ui/use-toast', () => ({
-  useToast: () => ({
-    toast: jest.fn(),
-  }),
-}));
+// One stable object: the modal's fetch effect depends on the session, so a new
+// object on every render would re-run it and abort the request
+jest.mock('next-auth/react', () => {
+  const session = {
+    data: { user: { id: 'user-1', name: 'Test User' }, expires: '2099-01-01' },
+    status: 'authenticated',
+  };
+  return { useSession: () => session };
+});
+
+// Stable like the real hook (toast is a module-level function)
+jest.mock('@/components/ui/use-toast', () => {
+  const result = { toast: jest.fn() };
+  return { useToast: () => result };
+});
 
 // Mock fetch
 global.fetch = jest.fn();
@@ -100,7 +109,8 @@ describe('AddToCookbookModal', () => {
         ok: true,
         json: async () => ({ cookbooks: mockCookbooks }),
       })
-      .mockResolvedValueOnce({
+      // Every save attempt fails, including the modal's one retry
+      .mockResolvedValue({
         ok: false,
         status: 500,
         text: async () => 'Server Error',
@@ -124,10 +134,10 @@ describe('AddToCookbookModal', () => {
     // Should initially show as checked (optimistic update)
     expect(checkbox).toBeChecked();
 
-    // Wait for API call to fail and revert
+    // Wait for the save and its retry (1s backoff) to fail, then revert
     await waitFor(() => {
       expect(checkbox).not.toBeChecked();
-    });
+    }, { timeout: 4000 });
   });
 
   it('prevents closing modal when operations are pending', async () => {
@@ -157,7 +167,8 @@ describe('AddToCookbookModal', () => {
     fireEvent.click(checkbox);
 
     // Try to close modal
-    const closeButton = screen.getByRole('button', { name: /close/i });
+    // While saving, the close button explains why it won't close
+    const closeButton = screen.getByRole('button', { name: /wait for operations to complete before closing/i });
     fireEvent.click(closeButton);
 
     // Should not close

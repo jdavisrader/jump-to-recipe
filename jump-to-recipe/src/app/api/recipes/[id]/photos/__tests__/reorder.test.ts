@@ -1,190 +1,136 @@
+/**
+ * @jest-environment node
+ */
 import { NextRequest } from 'next/server';
 import { PATCH } from '../reorder/route';
 import { getServerSession } from 'next-auth';
 import { db } from '@/db';
+import { reorderRecipePhotos } from '@/lib/photo-operations';
 
-// Mock dependencies
-jest.mock('next-auth');
-jest.mock('@/db');
-jest.mock('@/lib/photo-operations');
+jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ authOptions: {} }));
+jest.mock('@/lib/photo-operations', () => ({ reorderRecipePhotos: jest.fn() }));
+jest.mock('@/db', () => ({
+  db: {
+    query: {
+      recipes: { findFirst: jest.fn() },
+      recipePhotos: { findMany: jest.fn() },
+    },
+    select: jest.fn(),
+  },
+}));
 
-const mockGetServerSession = getServerSession as jest.MockedFunction<typeof getServerSession>;
+const mockGetServerSession = getServerSession as jest.Mock;
+const mockFindRecipe = db.query.recipes.findFirst as jest.Mock;
+const mockFindPhotos = db.query.recipePhotos.findMany as jest.Mock;
+const mockReorder = reorderRecipePhotos as jest.Mock;
 
-describe('/api/recipes/[id]/photos/reorder', () => {
-  const mockRecipeId = 'recipe-123';
-  const mockUserId = 'user-123';
+const recipeId = '123e4567-e89b-12d3-a456-426614174002';
+const ownerId = '123e4567-e89b-12d3-a456-426614174003';
+const photoA = '123e4567-e89b-12d3-a456-42661417000a';
+const photoB = '123e4567-e89b-12d3-a456-42661417000b';
+const ownedRecipe = { id: recipeId, authorId: ownerId, visibility: 'private' };
 
+/** getRecipePermission looks up cookbook memberships; none by default. */
+function mockNoCookbookMemberships() {
+  const chain = {
+    from: () => chain,
+    innerJoin: () => chain,
+    leftJoin: () => chain,
+    where: () => Promise.resolve([]),
+  };
+  (db.select as jest.Mock).mockReturnValue(chain);
+}
+
+function callPatch(body: unknown) {
+  const request = new NextRequest(`http://localhost/api/recipes/${recipeId}/photos/reorder`, {
+    method: 'PATCH',
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+  return PATCH(request, { params: Promise.resolve({ id: recipeId }) });
+}
+
+function signInAsOwner() {
+  mockGetServerSession.mockResolvedValue({ user: { id: ownerId, role: 'user' } });
+  mockFindRecipe.mockResolvedValue(ownedRecipe);
+}
+
+describe('PATCH /api/recipes/[id]/photos/reorder', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    mockNoCookbookMemberships();
   });
 
-  describe('PATCH', () => {
-    it('should require authentication', async () => {
-      mockGetServerSession.mockResolvedValue(null);
+  it('requires authentication', async () => {
+    mockGetServerSession.mockResolvedValue(null);
 
-      const request = new NextRequest('http://localhost/api/recipes/recipe-123/photos/reorder', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          photoOrders: [
-            { id: 'photo1', position: 0 },
-            { id: 'photo2', position: 1 },
-          ],
-        }),
-      });
+    const response = await callPatch({ photoOrders: [{ id: photoA, position: 0 }] });
 
-      const response = await PATCH(request, { params: Promise.resolve({ id: mockRecipeId }) });
-      const data = await response.json();
+    expect(response.status).toBe(401);
+    expect((await response.json()).error).toBe('Authentication required');
+  });
 
-      expect(response.status).toBe(401);
-      expect(data.error).toBe('Authentication required');
-    });
+  it('returns 404 for a recipe that does not exist', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: ownerId, role: 'user' } });
+    mockFindRecipe.mockResolvedValue(undefined);
 
-    it('should return 404 for non-existent recipe', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: mockUserId, role: 'user' },
-      } as any);
+    const response = await callPatch({ photoOrders: [{ id: photoA, position: 0 }] });
 
-      // Mock db.query.recipes.findFirst to return null
-      const mockDb = {
-        query: {
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue(null),
-          },
-        },
-      };
-      (db as any) = mockDb;
+    expect(response.status).toBe(404);
+    expect((await response.json()).error).toBe('Recipe not found');
+  });
 
-      const request = new NextRequest('http://localhost/api/recipes/recipe-123/photos/reorder', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          photoOrders: [
-            { id: 'photo1', position: 0 },
-          ],
-        }),
-      });
+  it('returns 403 for a user who cannot edit the recipe', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: 'someone-else', role: 'user' } });
+    mockFindRecipe.mockResolvedValue(ownedRecipe);
 
-      const response = await PATCH(request, { params: Promise.resolve({ id: mockRecipeId }) });
-      const data = await response.json();
+    const response = await callPatch({ photoOrders: [{ id: photoA, position: 0 }] });
 
-      expect(response.status).toBe(404);
-      expect(data.error).toBe('Recipe not found');
-    });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe('Not authorized to edit this recipe');
+    expect(mockReorder).not.toHaveBeenCalled();
+  });
 
-    it('should return 403 for unauthorized user', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: 'different-user', role: 'user' },
-      } as any);
+  it('rejects photo IDs that are not UUIDs', async () => {
+    signInAsOwner();
 
-      // Mock db.query.recipes.findFirst to return a recipe owned by different user
-      const mockDb = {
-        query: {
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              authorId: mockUserId,
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
+    const response = await callPatch({ photoOrders: [{ id: 'invalid-uuid', position: 0 }] });
+    const data = await response.json();
 
-      const request = new NextRequest('http://localhost/api/recipes/recipe-123/photos/reorder', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          photoOrders: [
-            { id: 'photo1', position: 0 },
-          ],
-        }),
-      });
+    expect(response.status).toBe(400);
+    expect(data.error).toBe('Invalid request data');
+    expect(data.details).toBeDefined();
+  });
 
-      const response = await PATCH(request, { params: Promise.resolve({ id: mockRecipeId }) });
-      const data = await response.json();
+  it('rejects an empty photoOrders array', async () => {
+    signInAsOwner();
 
-      expect(response.status).toBe(403);
-      expect(data.error).toBe('Not authorized to edit this recipe');
-    });
+    const response = await callPatch({ photoOrders: [] });
 
-    it('should validate request body schema', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: mockUserId, role: 'user' },
-      } as any);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('Invalid request data');
+  });
 
-      // Mock db.query.recipes.findFirst to return a recipe owned by user
-      const mockDb = {
-        query: {
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              authorId: mockUserId,
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
+  it('rejects malformed JSON', async () => {
+    signInAsOwner();
 
-      const request = new NextRequest('http://localhost/api/recipes/recipe-123/photos/reorder', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          photoOrders: [
-            { id: 'invalid-uuid', position: 0 }, // Invalid UUID format
-          ],
-        }),
-      });
+    const response = await callPatch('invalid json');
 
-      const response = await PATCH(request, { params: Promise.resolve({ id: mockRecipeId }) });
-      const data = await response.json();
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('Invalid JSON in request body');
+  });
 
-      expect(response.status).toBe(400);
-      expect(data.error).toBe('Invalid request data');
-      expect(data.details).toBeDefined();
-    });
+  it('reorders the photos for the owner', async () => {
+    signInAsOwner();
+    mockFindPhotos.mockResolvedValue([{ id: photoA }, { id: photoB }]);
+    mockReorder.mockResolvedValue({ success: true, updatedPhotos: [{ id: photoA }, { id: photoB }] });
 
-    it('should handle empty photoOrders array', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: mockUserId, role: 'user' },
-      } as any);
+    const photoOrders = [{ id: photoB, position: 0 }, { id: photoA, position: 1 }];
+    const response = await callPatch({ photoOrders });
+    const data = await response.json();
 
-      const mockDb = {
-        query: {
-          recipes: {
-            findFirst: jest.fn().mockResolvedValue({
-              id: mockRecipeId,
-              authorId: mockUserId,
-            }),
-          },
-        },
-      };
-      (db as any) = mockDb;
-
-      const request = new NextRequest('http://localhost/api/recipes/recipe-123/photos/reorder', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          photoOrders: [],
-        }),
-      });
-
-      const response = await PATCH(request, { params: Promise.resolve({ id: mockRecipeId }) });
-      const data = await response.json();
-
-      expect(response.status).toBe(400);
-      expect(data.error).toBe('Invalid request data');
-    });
-
-    it('should handle malformed JSON', async () => {
-      mockGetServerSession.mockResolvedValue({
-        user: { id: mockUserId, role: 'user' },
-      } as any);
-
-      const request = new NextRequest('http://localhost/api/recipes/recipe-123/photos/reorder', {
-        method: 'PATCH',
-        body: 'invalid json',
-      });
-
-      const response = await PATCH(request, { params: Promise.resolve({ id: mockRecipeId }) });
-      const data = await response.json();
-
-      expect(response.status).toBe(500);
-      expect(data.success).toBe(false);
-    });
+    expect(response.status).toBe(200);
+    expect(data.updatedCount).toBe(2);
+    expect(mockReorder).toHaveBeenCalledWith(recipeId, photoOrders);
   });
 });

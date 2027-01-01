@@ -1,4 +1,4 @@
-import { pgTable, text, varchar, integer, jsonb, uuid, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, text, varchar, integer, jsonb, uuid, boolean, index } from 'drizzle-orm/pg-core';
 import { pgEnum } from 'drizzle-orm/pg-core';
 import { timestamps } from './_utils';
 import { sql } from 'drizzle-orm';
@@ -30,7 +30,11 @@ export const recipes = pgTable('recipes', {
   viewCount: integer('view_count').default(0).notNull(),
   likeCount: integer('like_count').default(0).notNull(),
   ...timestamps,
-});
+}, (table) => ({
+  authorIdIdx: index('idx_recipes_author_id').on(table.authorId),
+  createdAtIdx: index('idx_recipes_created_at').on(table.createdAt),
+  tagsIdx: index('idx_recipes_tags').using('gin', table.tags),
+}));
 
 export type Recipe = typeof recipes.$inferSelect;
 export type NewRecipe = typeof recipes.$inferInsert;

@@ -84,7 +84,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     expect(maxPrepTime).toHaveValue(15);
 
     // Click clear filters button
-    const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+    const clearButton = screen.getByRole('button', { name: /^clear all$/i });
     fireEvent.click(clearButton);
 
     // Verify all filters are cleared
@@ -124,7 +124,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     expect(searchButton).not.toBeDisabled();
 
     // Click clear filters button
-    const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+    const clearButton = screen.getByRole('button', { name: /^clear all$/i });
     fireEvent.click(clearButton);
 
     // Verify search button is now disabled (no query, no filters)
@@ -133,7 +133,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     });
   });
 
-  it('should reset sort to newest when clearing filters', async () => {
+  it('should reset sort to random when clearing filters', async () => {
     render(<RecipeSearch onSearch={mockOnSearch} />);
 
     // Change sort
@@ -155,12 +155,12 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
 
     // Click clear filters button
-    const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+    const clearButton = screen.getByRole('button', { name: /^clear all$/i });
     fireEvent.click(clearButton);
 
-    // Verify sort is reset to newest
+    // Verify sort is reset to the default (random)
     await waitFor(() => {
-      expect(sortSelect).toHaveTextContent('Newest');
+      expect(sortSelect).toHaveTextContent('Random');
     });
   });
 
@@ -187,7 +187,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     expect(tagInput).toHaveValue('another-incomplete');
 
     // Click clear filters button
-    const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+    const clearButton = screen.getByRole('button', { name: /^clear all$/i });
     fireEvent.click(clearButton);
 
     // Verify tag input is cleared
@@ -204,7 +204,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     fireEvent.click(filtersButton);
 
     // Verify clear button is not visible (no active filters)
-    expect(screen.queryByRole('button', { name: /clear all filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^clear all$/i })).not.toBeInTheDocument();
   });
 
   it('should show clear filters button when filters are active', async () => {
@@ -221,7 +221,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
 
     // Verify clear button is now visible
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /clear all filters/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^clear all$/i })).toBeInTheDocument();
     });
   });
 
@@ -280,7 +280,7 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     });
 
     // Clear filters
-    const clearButton = screen.getByRole('button', { name: /clear all filters/i });
+    const clearButton = screen.getByRole('button', { name: /^clear all$/i });
     fireEvent.click(clearButton);
 
     // Verify button is disabled after clear (no query, no filters)
@@ -302,14 +302,13 @@ describe('RecipeSearch - Clear Filters Functionality (Task 9.2)', () => {
     fireEvent.click(searchButton);
 
     // Verify search was called with new parameters
+    // Tag auto-search, one search for Clear All, then the new tag (Search adds nothing new)
     await waitFor(() => {
-      expect(mockOnSearch).toHaveBeenCalledTimes(2);
-    });
-
-    const lastCall = mockOnSearch.mock.calls[1][0];
-    expect(lastCall).toMatchObject({
-      query: 'salad',
-      tags: ['healthy'],
+      expect(mockOnSearch.mock.calls.map(([params]) => params)).toEqual([
+        { sortBy: 'random', query: 'pizza', tags: ['italian'] },
+        { sortBy: 'random' },
+        { sortBy: 'random', query: 'salad', tags: ['healthy'] },
+      ]);
     });
   });
 });

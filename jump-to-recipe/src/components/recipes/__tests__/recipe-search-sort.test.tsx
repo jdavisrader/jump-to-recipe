@@ -104,7 +104,7 @@ describe('RecipeSearch - Sort Dropdown Immediate Execution', () => {
     // Verify sort dropdown exists and has default value
     const sortCombobox = screen.getByRole('combobox');
     expect(sortCombobox).toBeInTheDocument();
-    expect(sortCombobox).toHaveTextContent('Newest');
+    expect(sortCombobox).toHaveTextContent('Random');
   });
 
   it('should not require search button click for sort changes when criteria exist', () => {

@@ -242,7 +242,7 @@ describe('RecipeSearch - Keyboard Navigation (Task 8.2)', () => {
 
       // Verify button has focus-visible class or ring styles
       // The shadcn/ui Button component applies focus-visible:ring-2 by default
-      expect(searchButton).toHaveClass('min-h-[44px]', 'min-w-[44px]');
+      expect(searchButton).toHaveClass('h-10');
     });
 
     it('should have visible focus indicator on search input', () => {

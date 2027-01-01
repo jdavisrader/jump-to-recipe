@@ -170,11 +170,12 @@ describe('My Recipes Error Handler', () => {
       const operation = jest.fn().mockRejectedValue(new Error('network error'));
       
       const promise = withRetry(operation, { maxRetries: 2, baseDelay: 100 });
-      
-      // Fast-forward timers
+      // Attach the assertion before advancing timers so the rejection is never unhandled
+      const assertion = expect(promise).rejects.toThrow('network error');
+
       await jest.advanceTimersByTimeAsync(10000);
-      
-      await expect(promise).rejects.toThrow('network error');
+
+      await assertion;
       expect(operation).toHaveBeenCalledTimes(3); // Initial + 2 retries
     });
   });
@@ -197,11 +198,12 @@ describe('My Recipes Error Handler', () => {
       (global.fetch as jest.Mock).mockResolvedValue(mockResponse);
       
       const promise = fetchWithRetry('/api/test');
-      
-      // Fast-forward timers for retries
+      // Attach the assertion before advancing timers so the rejection is never unhandled
+      const assertion = expect(promise).rejects.toBe(mockResponse);
+
       await jest.advanceTimersByTimeAsync(10000);
-      
-      await expect(promise).rejects.toBe(mockResponse);
+
+      await assertion;
     });
 
     it('should include timeout signal', async () => {

@@ -104,9 +104,11 @@ export function RecipeSearch({ onSearch, isLoading, disabled = false }: RecipeSe
     // Detect if filters were just cleared (had filters before, now don't)
     const filtersWereCleared = prevFilterCriteriaRef.current && !hasFilterCriteria;
     
-    // Detect if sortBy changed (compare current sortBy with the one in lastSearchParamsRef)
-    const lastParams = lastSearchParamsRef.current ? JSON.parse(lastSearchParamsRef.current) : {};
-    const sortByChanged = lastParams.sortBy !== sortBy;
+    // Detect if sortBy changed. On first render the parent page has already fetched with the
+    // default sort, so only a non-default sort (e.g. from the URL) counts as a change.
+    const isFirstRun = !lastSearchParamsRef.current;
+    const lastParams = isFirstRun ? {} : JSON.parse(lastSearchParamsRef.current);
+    const sortByChanged = isFirstRun ? sortBy !== 'random' : lastParams.sortBy !== sortBy;
     
     // Only trigger automatic search if:
     // 1. Parameters have changed
@@ -152,12 +154,13 @@ export function RecipeSearch({ onSearch, isLoading, disabled = false }: RecipeSe
     prevFilterCriteriaRef.current = hasFilterCriteria;
   }, [tags, difficulty, maxCookTime, minCookTime, maxPrepTime, minPrepTime, sortBy, onSearch]);
 
-  // Reset isSearching when loading completes
+  // Reset isSearching when loading completes. Also re-check after each search: a cached
+  // result never flips isLoading, which would otherwise leave the button stuck on "Searching".
   useEffect(() => {
     if (!isLoading) {
       setIsSearching(false);
     }
-  }, [isLoading]);
+  }, [isLoading, lastExecutedParams]);
 
   const handleAddTag = (tag: string) => {
     const trimmedTag = tag.trim().toLowerCase();
@@ -229,8 +232,12 @@ export function RecipeSearch({ onSearch, isLoading, disabled = false }: RecipeSe
     setSortBy('random');
     setTagInput('');
     
-    // Trigger search with empty params to show all recipes
-    onSearch({ sortBy: 'random' });
+    // Trigger search with empty params to show all recipes. Record it so the
+    // filters-cleared effect doesn't send the same search a second time.
+    const clearedParams: SearchParams = { sortBy: 'random' };
+    lastSearchParamsRef.current = JSON.stringify(clearedParams);
+    setLastExecutedParams(JSON.stringify(clearedParams));
+    onSearch(clearedParams);
     
     // Clear URL parameters
     if (typeof window !== 'undefined') {

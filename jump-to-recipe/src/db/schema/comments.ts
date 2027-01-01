@@ -1,4 +1,4 @@
-import { pgTable, text, uuid, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, text, uuid, boolean, index } from 'drizzle-orm/pg-core';
 import { timestamps } from './_utils';
 import { users } from './users';
 import { recipes } from './recipes';
@@ -10,7 +10,10 @@ export const comments = pgTable('comments', {
   content: text('content').notNull(),
   isPrivateNote: boolean('is_private_note').default(false).notNull(),
   ...timestamps,
-});
+}, (table) => ({
+  recipeIdIdx: index('idx_comments_recipe_id').on(table.recipeId),
+  userIdIdx: index('idx_comments_user_id').on(table.userId),
+}));
 
 export type Comment = typeof comments.$inferSelect;
 export type NewComment = typeof comments.$inferInsert;

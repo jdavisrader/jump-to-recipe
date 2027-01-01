@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## What This Is
+A web app for recipe sharing and storage. The primary users are non-technical — keep UI clean, simple, and self-explanatory. It is a place for family to share and store family recipes as well as keep recipes for themselves.
+
 ## Commands
 
 ```bash
@@ -25,13 +28,24 @@ npx jest -t "test name"  # Run a single test by name
 
 ```bash
 npm run db:generate      # Generate SQL migration from schema changes
-npm run db:push          # Push schema directly (dev only)
+npm run db:migrate       # Apply pending migrations (tracked in drizzle.__drizzle_migrations)
+npm run db:baseline      # One-off: verify a db:push-built DB matches the migrations, then mark them applied (--apply)
+npm run db:push          # Push schema directly — throwaway local DBs only, never Neon
 npm run db:studio        # Open Drizzle Studio
 npm run db:seed          # Seed via src/db/seed.ts
 npm run migrate:positions  # One-off: backfill explicit positions on recipe steps
 ```
 
-Drizzle reads `DATABASE_URL` from `.env` via `drizzle.config.js`. Schema lives in `src/db/schema/*` and is re-exported from `src/db/schema/index.ts`; SQL migrations are written to `src/db/migrations/`.
+Drizzle reads `DATABASE_URL` from `.env` via `drizzle.config.js` (an exported `DATABASE_URL` wins over `.env`). Schema lives in `src/db/schema/*` and is re-exported from `src/db/schema/index.ts`; SQL migrations are written to `src/db/migrations/`.
+
+**Production schema changes go through tracked migrations, tried on a Neon branch first.** Preview deploys share the production Neon database, so there is no safe staging copy unless you make one.
+1. Change `src/db/schema/*`, run `npm run db:generate`, and review the SQL. Data backfills are hand-written SQL in the same migration and must be safe to re-run.
+2. In Neon, create a branch from production. Run `DATABASE_URL=<branch unpooled url> npm run db:migrate` and check the app against it locally.
+3. Deploy code that works with **both** the old and new schema. Drop columns in a later migration, once nothing reads them.
+4. Take a Neon snapshot (or branch) of production, then run `DATABASE_URL=<prod unpooled url> npm run db:migrate`.
+5. Delete the test branch.
+
+Claude does not run commands against Neon. The user runs steps 2 and 4 and pastes the output.
 
 ### Legacy Rails migration pipeline (separate from DB migrations)
 
@@ -83,6 +97,21 @@ Jest + React Testing Library in jsdom (`jest.config.js` wraps `next/jest`). `jes
 - `src/lib/validations/README.md` + `VALIDATION-EXAMPLES.md` — validation patterns.
 - `src/db/migrations/README-position-migration.md` — why explicit positions exist.
 - `src/migration/README.md` — legacy-import pipeline details.
+
+
+## Code Conventions
+- Keep files under 200 lines — split into smaller components/modules if they grow
+- Functional components + hooks only
+- Server Actions live in `src/server/actions/` — one file per domain
+- shadcn components in `src/components/ui/` — never edit these directly, use `npx shadcn add` to add new ones
+- Use `numeric` strings from Drizzle (not `number`) — parse with `parseFloat()` when doing math
+
+
+## Session Workflow
+- **Always start in plan mode.** When given a new feature or task description, do not write any code until a plan has been approved.
+- **Ask before assuming.** After receiving a description, ask clarifying questions and challenge any assumptions before planning. Surface edge cases, scope creep risks, and tradeoffs the user may not have considered.
+- **Pull master at session start.** A hook runs `git checkout master && git pull origin master` automatically at the start of each session to keep the local repo current.
+- **Update CLAUDE.md** If any decisions are made that require an update to the claude file, do so automatically so that the doc stays up to date. 
 
 ## Plan Naming
 When creating plans, name them descriptively using the pattern:

@@ -1,260 +1,137 @@
 /**
- * Test: Preserve filter state without auto-execution
- * Task 5.3 - Verify that filter changes update state but don't trigger automatic search
+ * Filters apply immediately; typed text waits for the Search button or Enter.
+ * (Product decision 2026-11-25: keep the live behavior shipped in Feb 2026.)
  */
 
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RecipeSearch } from '../recipe-search';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-// Mock Next.js navigation hooks
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
   useSearchParams: jest.fn(),
 }));
 
-describe('RecipeSearch - Filter State Preservation (Task 5.3)', () => {
+describe('RecipeSearch - filters apply immediately', () => {
   const mockOnSearch = jest.fn();
-  const mockRouter = {
-    push: jest.fn(),
-    replace: jest.fn(),
-  };
-  const mockSearchParams = {
-    get: jest.fn(() => null),
-  };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (useRouter as jest.Mock).mockReturnValue(mockRouter);
-    (useSearchParams as jest.Mock).mockReturnValue(mockSearchParams);
-    
-    // Mock window.history.replaceState
+    (useRouter as jest.Mock).mockReturnValue({ push: jest.fn(), replace: jest.fn() });
+    (useSearchParams as jest.Mock).mockReturnValue({ get: jest.fn(() => null) });
     Object.defineProperty(window, 'history', {
       writable: true,
-      value: {
-        replaceState: jest.fn(),
-      },
+      value: { replaceState: jest.fn() },
     });
   });
 
-  it('should update tag state without triggering search', async () => {
+  function openFilters() {
+    fireEvent.click(screen.getByRole('button', { name: /show advanced filters/i }));
+  }
+
+  function addTag(tag: string) {
+    fireEvent.change(screen.getByPlaceholderText('Add tag...'), { target: { value: tag } });
+    fireEvent.click(screen.getByRole('button', { name: /^add tag$/i }));
+  }
+
+  function lastSearch() {
+    return mockOnSearch.mock.calls[mockOnSearch.mock.calls.length - 1][0];
+  }
+
+  it('does not search on first render', () => {
     render(<RecipeSearch onSearch={mockOnSearch} />);
 
-    // Open filters
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
-
-    // Add a tag
-    const tagInput = screen.getByPlaceholderText('Add tag...');
-    fireEvent.change(tagInput, { target: { value: 'vegetarian' } });
-    
-    const addTagButton = screen.getByRole('button', { name: /add tag/i });
-    fireEvent.click(addTagButton);
-
-    // Wait a moment to ensure no search is triggered
-    await waitFor(() => {
-      expect(screen.getByText('vegetarian')).toBeInTheDocument();
-    }, { timeout: 1000 });
-
-    // Verify search was NOT called
     expect(mockOnSearch).not.toHaveBeenCalled();
   });
 
-  it('should update difficulty state without triggering search', async () => {
+  it('searches as soon as a tag is added', async () => {
     render(<RecipeSearch onSearch={mockOnSearch} />);
+    openFilters();
 
-    // Open filters
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
+    addTag('vegetarian');
 
-    // Change difficulty
-    const difficultySelect = screen.getByLabelText('Difficulty');
-    fireEvent.click(difficultySelect);
-    
-    const easyOption = screen.getByRole('option', { name: /^easy$/i });
-    fireEvent.click(easyOption);
-
-    // Wait a moment to ensure no search is triggered
-    await waitFor(() => {
-      expect(difficultySelect).toHaveTextContent('Easy');
-    }, { timeout: 1000 });
-
-    // Verify search was NOT called
-    expect(mockOnSearch).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(1));
+    expect(lastSearch()).toEqual({ sortBy: 'random', tags: ['vegetarian'] });
   });
 
-  it('should update cook time range without triggering search', async () => {
+  it('searches as soon as difficulty changes', async () => {
     render(<RecipeSearch onSearch={mockOnSearch} />);
+    openFilters();
 
-    // Open filters
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
-
-    // Change cook time
-    const minCookTime = screen.getByLabelText('Minimum cook time in minutes');
-    const maxCookTime = screen.getByLabelText('Maximum cook time in minutes');
-    
-    fireEvent.change(minCookTime, { target: { value: '10' } });
-    fireEvent.change(maxCookTime, { target: { value: '30' } });
-
-    // Wait a moment to ensure no search is triggered
-    await waitFor(() => {
-      expect(minCookTime).toHaveValue(10);
-      expect(maxCookTime).toHaveValue(30);
-    }, { timeout: 1000 });
-
-    // Verify search was NOT called
-    expect(mockOnSearch).not.toHaveBeenCalled();
-  });
-
-  it('should update prep time range without triggering search', async () => {
-    render(<RecipeSearch onSearch={mockOnSearch} />);
-
-    // Open filters
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
-
-    // Change prep time
-    const minPrepTime = screen.getByLabelText('Minimum prep time in minutes');
-    const maxPrepTime = screen.getByLabelText('Maximum prep time in minutes');
-    
-    fireEvent.change(minPrepTime, { target: { value: '5' } });
-    fireEvent.change(maxPrepTime, { target: { value: '15' } });
-
-    // Wait a moment to ensure no search is triggered
-    await waitFor(() => {
-      expect(minPrepTime).toHaveValue(5);
-      expect(maxPrepTime).toHaveValue(15);
-    }, { timeout: 1000 });
-
-    // Verify search was NOT called
-    expect(mockOnSearch).not.toHaveBeenCalled();
-  });
-
-  it('should trigger search only when button is clicked after filter changes', async () => {
-    render(<RecipeSearch onSearch={mockOnSearch} />);
-
-    // Open filters
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
-
-    // Add multiple filters
-    const tagInput = screen.getByPlaceholderText('Add tag...');
-    fireEvent.change(tagInput, { target: { value: 'vegan' } });
-    fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
-
-    const difficultySelect = screen.getByLabelText('Difficulty');
-    fireEvent.click(difficultySelect);
+    fireEvent.click(screen.getByLabelText('Difficulty'));
     fireEvent.click(screen.getByRole('option', { name: /^easy$/i }));
 
-    const minCookTime = screen.getByLabelText('Minimum cook time in minutes');
-    fireEvent.change(minCookTime, { target: { value: '20' } });
-
-    // Verify search was NOT called yet
-    expect(mockOnSearch).not.toHaveBeenCalled();
-
-    // Now click the search button
-    const searchButton = screen.getByRole('button', { name: /search recipes/i });
-    fireEvent.click(searchButton);
-
-    // Verify search was called with all the filters
-    await waitFor(() => {
-      expect(mockOnSearch).toHaveBeenCalledTimes(1);
-    });
-
-    const lastCall = mockOnSearch.mock.calls[0][0];
-    expect(lastCall).toMatchObject({
-      tags: ['vegan'],
-      difficulty: 'easy',
-      minCookTime: 20,
-    });
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(1));
+    expect(lastSearch()).toMatchObject({ difficulty: 'easy' });
   });
 
-  it('should trigger search only when Enter key is pressed after filter changes', async () => {
+  it('searches with each time-range change', async () => {
     render(<RecipeSearch onSearch={mockOnSearch} />);
+    openFilters();
 
-    // Type in search input
+    fireEvent.change(screen.getByLabelText('Minimum cook time in minutes'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Maximum cook time in minutes'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Minimum prep time in minutes'), { target: { value: '5' } });
+
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(3));
+    expect(lastSearch()).toMatchObject({ minCookTime: 10, maxCookTime: 30, minPrepTime: 5 });
+  });
+
+  it('does not search while typing; Search button sends the text with current filters', async () => {
+    render(<RecipeSearch onSearch={mockOnSearch} />);
+    openFilters();
+    addTag('italian');
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByPlaceholderText(/search recipes/i), { target: { value: 'pasta' } });
+    expect(mockOnSearch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^search recipes$/i }));
+
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(2));
+    expect(lastSearch()).toMatchObject({ query: 'pasta', tags: ['italian'] });
+  });
+
+  it('Enter in the search box sends the text with current filters', async () => {
+    render(<RecipeSearch onSearch={mockOnSearch} />);
     const searchInput = screen.getByPlaceholderText(/search recipes/i);
     fireEvent.change(searchInput, { target: { value: 'pasta' } });
-
-    // Open filters and add some
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
-
-    const tagInput = screen.getByPlaceholderText('Add tag...');
-    fireEvent.change(tagInput, { target: { value: 'italian' } });
-    fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
-
-    // Verify search was NOT called yet
     expect(mockOnSearch).not.toHaveBeenCalled();
 
-    // Press Enter in search input
     fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
-    // Verify search was called with query and filters
-    await waitFor(() => {
-      expect(mockOnSearch).toHaveBeenCalledTimes(1);
-    });
-
-    const lastCall = mockOnSearch.mock.calls[0][0];
-    expect(lastCall).toMatchObject({
-      query: 'pasta',
-      tags: ['italian'],
-    });
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(1));
+    expect(lastSearch()).toMatchObject({ query: 'pasta' });
   });
 
-  it('should preserve filter state across multiple changes before search', async () => {
+  it('keeps every filter in the latest search', async () => {
     render(<RecipeSearch onSearch={mockOnSearch} />);
+    openFilters();
 
-    // Open filters
-    const filtersButton = screen.getByRole('button', { name: /show advanced filters/i });
-    fireEvent.click(filtersButton);
-
-    // Add first tag
-    const tagInput = screen.getByPlaceholderText('Add tag...');
-    fireEvent.change(tagInput, { target: { value: 'breakfast' } });
-    fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
-
-    // Add second tag
-    fireEvent.change(tagInput, { target: { value: 'quick' } });
-    fireEvent.click(screen.getByRole('button', { name: /add tag/i }));
-
-    // Change difficulty
-    const difficultySelect = screen.getByLabelText('Difficulty');
-    fireEvent.click(difficultySelect);
+    addTag('breakfast');
+    addTag('quick');
+    fireEvent.click(screen.getByLabelText('Difficulty'));
     fireEvent.click(screen.getByRole('option', { name: /^medium$/i }));
+    fireEvent.change(screen.getByLabelText('Minimum prep time in minutes'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Maximum prep time in minutes'), { target: { value: '10' } });
 
-    // Change time ranges
-    const minPrepTime = screen.getByLabelText('Minimum prep time in minutes');
-    const maxPrepTime = screen.getByLabelText('Maximum prep time in minutes');
-    fireEvent.change(minPrepTime, { target: { value: '5' } });
-    fireEvent.change(maxPrepTime, { target: { value: '10' } });
-
-    // Verify all filters are visible in UI
-    expect(screen.getByText('breakfast')).toBeInTheDocument();
-    expect(screen.getByText('quick')).toBeInTheDocument();
-    expect(difficultySelect).toHaveTextContent('Medium');
-    expect(minPrepTime).toHaveValue(5);
-    expect(maxPrepTime).toHaveValue(10);
-
-    // Verify search was NOT called
-    expect(mockOnSearch).not.toHaveBeenCalled();
-
-    // Click search button
-    const searchButton = screen.getByRole('button', { name: /search recipes/i });
-    fireEvent.click(searchButton);
-
-    // Verify search was called with ALL filters preserved
-    await waitFor(() => {
-      expect(mockOnSearch).toHaveBeenCalledTimes(1);
-    });
-
-    const lastCall = mockOnSearch.mock.calls[0][0];
-    expect(lastCall).toMatchObject({
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(5));
+    expect(lastSearch()).toMatchObject({
       tags: ['breakfast', 'quick'],
       difficulty: 'medium',
       minPrepTime: 5,
       maxPrepTime: 10,
     });
+  });
+
+  it('does not repeat a search when Search is pressed with unchanged filters', async () => {
+    render(<RecipeSearch onSearch={mockOnSearch} />);
+    openFilters();
+    addTag('vegan');
+    await waitFor(() => expect(mockOnSearch).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: /^search recipes$/i }));
+
+    expect(mockOnSearch).toHaveBeenCalledTimes(1);
   });
 });

@@ -26,35 +26,43 @@ export function RecipeSelector({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch user's recipes
+  // Search on the server so every recipe the user can see is reachable,
+  // not just the first page of results.
   useEffect(() => {
+    let cancelled = false;
     const fetchRecipes = async () => {
       try {
-        setLoading(true);
-        const response = await fetch("/api/recipes");
-        
+        const params = new URLSearchParams({ sortBy: "title", limit: "100" });
+        if (debouncedSearchQuery.trim()) {
+          params.set("query", debouncedSearchQuery.trim());
+        }
+        const response = await fetch(`/api/recipes/search?${params.toString()}`);
+
         if (!response.ok) {
           throw new Error("Failed to fetch recipes");
         }
-        
+
         const data = await response.json();
-        setRecipes(data.recipes || []);
+        if (!cancelled) {
+          setRecipes(data.recipes || []);
+          setError(null);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load recipes");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to load recipes");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchRecipes();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearchQuery]);
 
-  // Filter recipes based on search query (debounced)
-  const filteredRecipes = recipes.filter((recipe) =>
-    recipe.title.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-    recipe.description?.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-    recipe.tags.some(tag => tag.toLowerCase().includes(debouncedSearchQuery.toLowerCase()))
-  );
+  const filteredRecipes = recipes;
 
   const isRecipeSelected = (recipe: Recipe) =>
     selectedRecipes.some((selected) => selected.id === recipe.id);

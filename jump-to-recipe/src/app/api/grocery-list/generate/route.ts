@@ -6,7 +6,8 @@ import { recipes, groceryLists } from '@/db/schema';
 import { inArray } from 'drizzle-orm';
 import { generateGroceryList, generateGroceryListTitle } from '@/lib/grocery-list-generator';
 import { GroceryListGenerationRequest } from '@/types/grocery-list';
-import { Recipe, Ingredient, Instruction } from '@/types/recipe';
+import { Recipe, Instruction } from '@/types/recipe';
+import { getAllIngredients } from '@/lib/recipe-ingredients';
 
 export async function POST(request: NextRequest) {
   try {
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
       id: recipe.id,
       title: recipe.title,
       description: recipe.description,
-      ingredients: recipe.ingredients as Ingredient[], // Type assertion for JSONB
+      ingredients: getAllIngredients(recipe),
       instructions: recipe.instructions as Instruction[], // Type assertion for JSONB
       prepTime: recipe.prepTime,
       cookTime: recipe.cookTime,

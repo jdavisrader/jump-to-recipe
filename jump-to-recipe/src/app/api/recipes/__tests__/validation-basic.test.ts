@@ -18,6 +18,7 @@ describe('Recipe API POST Validation', () => {
             amount: 2,
             unit: 'cups',
             step: 1,
+            position: 0,
           },
         ],
         instructions: [
@@ -39,6 +40,7 @@ describe('Recipe API POST Validation', () => {
                 name: 'Flour',
                 amount: 2,
                 unit: 'cups',
+                position: 0,
               },
             ],
           },

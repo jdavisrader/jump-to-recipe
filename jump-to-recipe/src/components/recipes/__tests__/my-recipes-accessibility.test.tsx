@@ -3,13 +3,13 @@ import { EmptyState } from '@/components/recipes/empty-state';
 import { RecipeSearch } from '@/components/recipes/recipe-search';
 
 // Mock Next.js components
-const MockLink = ({ children, href, ...props }: { children: React.ReactNode; href: string; [key: string]: unknown }) => (
-  <a href={href} {...props}>
-    {children}
-  </a>
-);
-
+// Defined inside the factory: jest.mock is hoisted above top-level consts
 jest.mock('next/link', () => {
+  const MockLink = ({ children, href, ...props }: { children: React.ReactNode; href: string; [key: string]: unknown }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  );
   return MockLink;
 });
 
@@ -142,7 +142,8 @@ describe('My Recipes Components Accessibility', () => {
       const mockOnSearch = jest.fn();
       render(<RecipeSearch onSearch={mockOnSearch} />);
       
-      const searchContainer = screen.getByRole('search').firstChild;
+      // First child is the screen-reader live region; the layout row comes next
+      const searchContainer = screen.getByRole('search').children[1];
       expect(searchContainer).toHaveClass('flex-col sm:flex-row');
       
       const filterButton = screen.getByRole('button', { name: /filters/i });
