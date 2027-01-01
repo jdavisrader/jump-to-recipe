@@ -11,6 +11,7 @@ import { validateAndFixRecipePositions } from '@/lib/section-position-utils';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { visibleRecipesCondition } from '@/lib/recipe-visibility';
+import { discardImportedPhoto, saveImportedPhoto } from '@/lib/save-imported-photo';
 import { and, desc, asc, eq, lte, gte, sql } from 'drizzle-orm';
 
 /**
@@ -316,8 +317,18 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        // Validation passed - create new recipe with validated data
-        const newRecipe = await db.insert(recipes).values(validationResult.data).returning();
+        // Validation passed - keep our own copy of a photo linked from another site
+        const originalImageUrl: string | null = validationResult.data.imageUrl ?? null;
+        const imageUrl = originalImageUrl && (await saveImportedPhoto(originalImageUrl));
+
+        const newRecipe = await db
+            .insert(recipes)
+            .values({ ...validationResult.data, imageUrl })
+            .returning()
+            .catch(async (error) => {
+                if (imageUrl && imageUrl !== originalImageUrl) await discardImportedPhoto(imageUrl);
+                throw error;
+            });
 
         console.log('✅ Recipe created successfully:');
         console.log('- ID:', newRecipe[0].id);
