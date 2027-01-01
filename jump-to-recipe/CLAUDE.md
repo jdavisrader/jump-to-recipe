@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## What This Is
+A web app for recipe sharing and storage. The primary users are non-technical — keep UI clean, simple, and self-explanatory. It is a place for family to share and store family recipes as well as keep recipes for themselves.
+
 ## Commands
 
 ```bash
@@ -94,6 +97,21 @@ Jest + React Testing Library in jsdom (`jest.config.js` wraps `next/jest`). `jes
 - `src/lib/validations/README.md` + `VALIDATION-EXAMPLES.md` — validation patterns.
 - `src/db/migrations/README-position-migration.md` — why explicit positions exist.
 - `src/migration/README.md` — legacy-import pipeline details.
+
+
+## Code Conventions
+- Keep files under 200 lines — split into smaller components/modules if they grow
+- Functional components + hooks only
+- Server Actions live in `src/server/actions/` — one file per domain
+- shadcn components in `src/components/ui/` — never edit these directly, use `npx shadcn add` to add new ones
+- Use `numeric` strings from Drizzle (not `number`) — parse with `parseFloat()` when doing math
+
+
+## Session Workflow
+- **Always start in plan mode.** When given a new feature or task description, do not write any code until a plan has been approved.
+- **Ask before assuming.** After receiving a description, ask clarifying questions and challenge any assumptions before planning. Surface edge cases, scope creep risks, and tradeoffs the user may not have considered.
+- **Pull master at session start.** A hook runs `git checkout master && git pull origin master` automatically at the start of each session to keep the local repo current.
+- **Update CLAUDE.md** If any decisions are made that require an update to the claude file, do so automatically so that the doc stays up to date. 
 
 ## Plan Naming
 When creating plans, name them descriptively using the pattern:
