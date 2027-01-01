@@ -7,6 +7,7 @@ import { Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downscaleImageForUpload } from "@/lib/downscale-image";
+import { mustLoadImageDirectly } from "@/lib/image-hosts";
 
 // Large phone photos are downscaled before upload, so the picker can accept more
 // than the server's per-image limit.
@@ -116,6 +117,7 @@ export function ImageUpload({
             src={value}
             alt="Uploaded image"
             fill
+            unoptimized={mustLoadImageDirectly(value)}
             className="object-cover"
           />
           {onRemove && !disabled && (

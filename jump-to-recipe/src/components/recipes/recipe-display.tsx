@@ -9,12 +9,13 @@ import { RecipeIngredientsList } from "./recipe-ingredients-list";
 import { CookModeToggle } from "./cook-mode-toggle";
 import { RecipeJumpNav } from "./recipe-jump-nav";
 import { RecipeMethod } from "./recipe-method";
-import type { Recipe } from "@/types/recipe";
+import type { DisplayableRecipe } from "@/types/recipe";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
 
 interface RecipeDisplayProps {
-  recipe: Recipe;
+  /** Without an id (an unsaved preview), actions, photos and comments are hidden */
+  recipe: DisplayableRecipe;
   onEdit?: () => void;
   canEdit?: boolean;
   showComments?: boolean;
@@ -37,7 +38,7 @@ export function RecipeDisplay({ recipe, onEdit, canEdit = false, showComments = 
           difficulty={recipe.difficulty}
           scale={scale}
         />
-        <RecipeActions recipeId={recipe.id} canEdit={canEdit} onEdit={onEdit} />
+        {recipe.id && <RecipeActions recipeId={recipe.id} canEdit={canEdit} onEdit={onEdit} />}
       </RecipeHero>
 
       <div className="flex flex-col gap-3 print:hidden">
@@ -74,9 +75,9 @@ export function RecipeDisplay({ recipe, onEdit, canEdit = false, showComments = 
         </section>
       )}
 
-      <RecipeOriginalPhotos recipeId={recipe.id} />
+      {recipe.id && <RecipeOriginalPhotos recipeId={recipe.id} />}
 
-      {showComments && (
+      {showComments && recipe.id && (
         <div className="border-t pt-8 print:hidden">
           <RecipeComments
             recipeId={recipe.id}

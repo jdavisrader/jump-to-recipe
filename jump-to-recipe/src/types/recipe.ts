@@ -66,6 +66,10 @@ export interface Recipe {
   updatedAt: Date;
 }
 
+// A recipe that can be displayed before it's saved, e.g. an import preview
+export type DisplayableRecipe = NewRecipeInput &
+  Partial<Pick<Recipe, 'id' | 'updatedAt' | 'authorName'>>;
+
 // Type for creating a new recipe (without id and timestamps)
 export type NewRecipeInput = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'authorName'> & {
   difficulty?: Difficulty | null;
