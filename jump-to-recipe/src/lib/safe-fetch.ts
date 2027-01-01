@@ -113,6 +113,7 @@ export async function assertUrlIsPublic(rawUrl: string): Promise<URL> {
 }
 
 export interface SafeFetchInit extends Omit<RequestInit, 'redirect'> {
+  /** Limit per request until headers arrive. Pass `signal` to also limit the body. */
   timeoutMs?: number;
 }
 
@@ -122,13 +123,17 @@ export interface SafeFetchInit extends Omit<RequestInit, 'redirect'> {
  * the platform auto-follow redirects to an unvalidated host.
  */
 export async function safeFetch(rawUrl: string, init: SafeFetchInit = {}): Promise<Response> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS, ...fetchInit } = init;
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal: callerSignal, ...fetchInit } = init;
   let currentUrl = rawUrl;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const url = await assertUrlIsPublic(currentUrl);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    // Not AbortSignal.any: Node 20 can garbage-collect the combined signal
+    // before it fires, which left stalled downloads hanging for minutes.
+    callerSignal?.throwIfAborted();
+    callerSignal?.addEventListener('abort', () => controller.abort(callerSignal.reason), { once: true });
 
     let response: Response;
     try {
@@ -149,8 +154,8 @@ export async function safeFetch(rawUrl: string, init: SafeFetchInit = {}): Promi
   throw new SsrfError('Too many redirects');
 }
 
-/** Read a response body as text, aborting if it exceeds the byte cap. */
-export async function readCappedText(response: Response, cap: number = MAX_RESPONSE_BYTES): Promise<string> {
+/** Read a response body, aborting if it exceeds the byte cap. */
+export async function readCappedBytes(response: Response, cap: number = MAX_RESPONSE_BYTES): Promise<Buffer> {
   const contentLength = response.headers.get('content-length');
   if (contentLength && Number(contentLength) > cap) {
     throw new SsrfError('Response too large');
@@ -158,7 +163,7 @@ export async function readCappedText(response: Response, cap: number = MAX_RESPO
 
   const reader = response.body?.getReader();
   if (!reader) {
-    return response.text();
+    return Buffer.from(await response.arrayBuffer());
   }
 
   const chunks: Uint8Array[] = [];
@@ -174,5 +179,10 @@ export async function readCappedText(response: Response, cap: number = MAX_RESPO
     chunks.push(value);
   }
 
-  return Buffer.concat(chunks).toString('utf-8');
+  return Buffer.concat(chunks);
+}
+
+/** Read a response body as text, aborting if it exceeds the byte cap. */
+export async function readCappedText(response: Response, cap: number = MAX_RESPONSE_BYTES): Promise<string> {
+  return (await readCappedBytes(response, cap)).toString('utf-8');
 }
