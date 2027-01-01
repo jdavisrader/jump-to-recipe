@@ -2,7 +2,8 @@ import { ExternalLink } from "lucide-react";
 
 interface RecipeAuthorLineProps {
   authorName?: string;
-  updatedAt: Date | string;
+  /** Missing until the recipe is saved */
+  updatedAt?: Date | string;
   sourceUrl?: string | null;
 }
 
@@ -24,7 +25,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 export function RecipeAuthorLine({ authorName, updatedAt, sourceUrl }: RecipeAuthorLineProps) {
-  const updatedLabel = `Updated ${dateFormatter.format(new Date(updatedAt))}`;
+  const updatedLabel = updatedAt && `Updated ${dateFormatter.format(new Date(updatedAt))}`;
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -36,14 +37,17 @@ export function RecipeAuthorLine({ authorName, updatedAt, sourceUrl }: RecipeAut
           {getInitials(authorName)}
         </span>
       )}
-      <span>
-        {authorName && (
-          <>
-            By <strong className="font-semibold text-foreground">{authorName}</strong> ·{" "}
-          </>
-        )}
-        {updatedLabel}
-      </span>
+      {(authorName || updatedLabel) && (
+        <span>
+          {authorName && (
+            <>
+              By <strong className="font-semibold text-foreground">{authorName}</strong>
+            </>
+          )}
+          {authorName && updatedLabel && " · "}
+          {updatedLabel}
+        </span>
+      )}
       {sourceUrl && (
         <a
           href={sourceUrl}

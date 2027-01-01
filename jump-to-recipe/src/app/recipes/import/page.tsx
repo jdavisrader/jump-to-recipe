@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { RecipeImportForm } from "@/components/recipes";
-import type { Recipe, NewRecipeInput } from "@/types/recipe";
+import type { NewRecipeInput } from "@/types/recipe";
 
 export default function ImportRecipePage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -50,7 +50,7 @@ export default function ImportRecipePage() {
     }
   };
 
-  const handlePreviewRecipe = async (url: string): Promise<Recipe | null> => {
+  const handlePreviewRecipe = async (url: string): Promise<NewRecipeInput | null> => {
     try {
       const response = await fetch("/api/recipes/import", {
         method: "POST",
@@ -64,7 +64,7 @@ export default function ImportRecipePage() {
         throw new Error("Failed to preview recipe");
       }
 
-      const recipe = await response.json();
+      const recipe: NewRecipeInput = await response.json();
       return recipe;
     } catch (error) {
       console.error("Error previewing recipe:", error);

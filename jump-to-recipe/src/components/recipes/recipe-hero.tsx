@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 
 import { RecipeHeroImage } from "./recipe-hero-image";
 import { RecipeAuthorLine } from "./recipe-author-line";
-import type { Recipe } from "@/types/recipe";
+import type { DisplayableRecipe } from "@/types/recipe";
 
 interface RecipeHeroProps {
   recipe: Pick<
-    Recipe,
+    DisplayableRecipe,
     "title" | "description" | "authorName" | "updatedAt" | "sourceUrl" | "tags" | "imageUrl"
   >;
   canEdit: boolean;

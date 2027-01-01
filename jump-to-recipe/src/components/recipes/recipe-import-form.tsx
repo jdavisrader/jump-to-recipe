@@ -26,7 +26,7 @@ import {
 } from "@/lib/recipe-import-normalizer";
 import { useRecipeValidation } from "@/hooks/useRecipeValidation";
 
-import type { Recipe, NewRecipeInput } from "@/types/recipe";
+import type { NewRecipeInput } from "@/types/recipe";
 
 const importSchema = z.object({
   url: z.string().url("Please enter a valid URL"),
@@ -36,7 +36,7 @@ type ImportFormData = z.infer<typeof importSchema>;
 
 interface RecipeImportFormProps {
   onImport: (data: NewRecipeInput) => Promise<void>;
-  onPreview: (url: string) => Promise<Recipe | null>;
+  onPreview: (url: string) => Promise<NewRecipeInput | null>;
   isLoading?: boolean;
 }
 
@@ -45,7 +45,7 @@ export function RecipeImportForm({
   onPreview,
   isLoading = false,
 }: RecipeImportFormProps) {
-  const [previewRecipe, setPreviewRecipe] = useState<Recipe | null>(null);
+  const [previewRecipe, setPreviewRecipe] = useState<NewRecipeInput | null>(null);
   const [normalizedRecipe, setNormalizedRecipe] = useState<NewRecipeInput | null>(null);
   const [normalizationSummary, setNormalizationSummary] = useState<NormalizationSummary | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
@@ -68,9 +68,7 @@ export function RecipeImportForm({
         const summary = createNormalizationSummary();
         
         // Apply normalization to imported recipe data
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { id, createdAt, updatedAt, ...recipeData } = recipe;
-        const normalized = normalizeImportedRecipe(recipeData, summary);
+        const normalized = normalizeImportedRecipe(recipe, summary);
         
         // Validate normalized data
         const validationResult = validate(normalized);
