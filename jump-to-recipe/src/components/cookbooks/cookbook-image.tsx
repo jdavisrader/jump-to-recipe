@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { mustLoadImageDirectly } from "@/lib/image-hosts";
 import { cn } from "@/lib/utils";
 import { BookOpen } from "lucide-react";
 
@@ -41,6 +42,7 @@ export function CookbookImage({
       alt={alt}
       width={300}
       height={200}
+      unoptimized={mustLoadImageDirectly(src)}
       className={cn("object-cover", className)}
       onError={() => setHasError(true)}
     />
